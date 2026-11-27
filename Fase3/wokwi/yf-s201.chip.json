@@ -1,0 +1,26 @@
+{
+  "name": "YF-S201",
+  "author": "AquaControl",
+  "pins": [
+    "VCC",
+    "GND",
+    "",
+    "OUT",
+    "AGUA",
+    ""
+  ],
+  "controls": [
+    {
+      "id": "caudal",
+      "label": "Caudal que pasa por la tubería (L/min)",
+      "type": "range",
+      "min": 0,
+      "max": 30,
+      "step": 0.5
+    }
+  ],
+  "display": {
+    "width": 192,
+    "height": 96
+  }
+}
