@@ -11,6 +11,8 @@ observaciones del docente.
 | Protocolos de comunicación y seguridad | Tablas completas en el README | `README.md` |
 | README de GitHub | README nuevo en la raíz del repositorio | `README.md` |
 | Suministrar el ESP32 (energía propia) | Diseño con batería recargable solo para el ESP32 | Sección 5 de este documento |
+| Respuesta de la válvula más rápida | Pulso cada 0,5 s y el relé se mueve apenas llega la orden | `ESP32/main.py` |
+| Alarma sonora | Buzzer con caudal alto y al pasar el límite | Sección 6 |
 
 ---
 
@@ -106,7 +108,7 @@ Archivos: `lib/servicios/tiempo_real.dart`, `lib/pantallas/dispositivo.dart`, `l
 
 | Tramo | Protocolo |
 |---|---|
-| Sensores → ESP32 | Pulsos digitales por interrupción (YF-S201), ADC (T1592), GPIO/PWM (relé y LED) |
+| Sensores → ESP32 | Pulsos digitales por interrupción (YF-S201), GPIO/PWM (relé, LED y buzzer) |
 | ESP32 ↔ router | Wi-Fi 802.11 b/g/n 2,4 GHz, WPA2; configuración por portal cautivo |
 | ESP32 ↔ Supabase | HTTPS (HTTP/1.1 sobre TLS) con conexión keep-alive, JSON, RPC de PostgREST |
 | Supabase → Back | Protocolo PostgreSQL sobre TLS, `LISTEN/NOTIFY` |
@@ -134,15 +136,15 @@ La electroválvula sigue con su cable de 220 VAC aparte; solo pasa por los conta
 
 ### Qué se alimenta con la batería (lado de 5 V)
 
-El ESP32 alimenta por su pin VIN/5V al módulo relé y al YF-S201, así que la batería cubre todo
-el lado de baja tensión:
+La batería entra por VIN y el regulador de la placa da 3,3 V (pin 3V3) al relé, al YF-S201, al
+buzzer y al LED, así que la batería cubre todo el lado de baja tensión:
 
 | Componente | Consumo aprox. |
 |---|---|
 | ESP32 con Wi-Fi | 80–120 mA (picos de 240 mA) |
 | Módulo relé (bobina activada) | ~70 mA |
 | YF-S201 | ≤ 15 mA |
-| LED RGB + T1592 | ~20 mA |
+| LED RGB + buzzer | ~50 mA |
 | **Total** | **≈ 0,25 A promedio, < 0,4 A en picos (≈ 1,3 W a 5 V)** |
 
 ### Opción A — Power bank (la más simple)
@@ -171,9 +173,9 @@ Conexión:
 ```
 18650 ×2 (paralelo) ──► TP4056 (B+ / B−)
 TP4056 OUT+ ──► interruptor ──► MT3608 IN+      TP4056 OUT− ──► MT3608 IN−
-MT3608 OUT+ (ajustado a 5,1 V) ──► VIN/5V del ESP32  ──┬── VCC del relé
-                                                      └── rojo del YF-S201
-MT3608 OUT− ──► GND del ESP32 (tierra común con relé y sensor)
+MT3608 OUT+ (ajustado a 5,1 V) ──► VIN del ESP32
+Pin 3V3 del ESP32 ──► VCC del relé, rojo del YF-S201, + del buzzer
+MT3608 OUT− ──► GND del ESP32 (tierra común con relé, buzzer y sensor)
 Capacitor 1000 µF entre VIN y GND, cerca del ESP32
 Cargar: cable USB al TP4056 (se puede usar mientras carga)
 ```
@@ -185,13 +187,38 @@ Cargar: cable USB al TP4056 (se puede usar mientras carga)
 
 ### ¿Funciona?
 
-Sí. El ESP32 se alimenta por VIN con 5 V y su regulador interno baja a 3,3 V; el relé y el
-YF-S201 son de 5 V y toman de la misma línea. La batería no toca nunca los 220 V: la válvula
+Sí. El ESP32 se alimenta por VIN con 5 V y su regulador interno baja a 3,3 V; el relé, el
+YF-S201, el buzzer y el LED toman de ese pin 3V3 (~600 mA disponibles, se usan ~0,4 A en picos). La batería no toca nunca los 220 V: la válvula
 solo pasa por los contactos del relé, que está aislado con optoacoplador.
 
 ---
 
-## 6. Cómo probar antes del examen
+## 6. Cableado nuevo, buzzer y válvula
+
+Todo se pasó al **borde del 3V3** de la placa (DevKit de 30 pines). Se quitó el sensor de agua
+T1592 (fugas): el ESP32 solo usa el YF-S201.
+
+| Componente | Antes | Ahora |
+|---|---|---|
+| Relé IN / VCC | D26 / VIN | **D23** / **3V3** |
+| YF-S201 señal / rojo | D27 / VIN (con divisor) | **D22** / **3V3** (directo, sin divisor) |
+| LED R / G / B | D25 / D33 / D32 | **D21 / D19 / D18** |
+| Sensor de agua T1592 | D34 / D13 | **se quitó** |
+| Buzzer (nuevo) | — | **D4** y GND (bip corto al arrancar) |
+
+- **Buzzer:** un bip corto por segundo con caudal alto (`CAUDAL_ALARMA`, 8 L/min) y bip-bip rápido
+  10 s al pasar el límite diario (sigue sonando si en modo manual sigue saliendo agua).
+- **Válvula más rápida:** el ESP32 consulta cada **0,5 s** (antes 1 s) y mueve el relé en el mismo
+  momento en que llega la orden (antes esperaba hasta la siguiente medición, hasta 1 s más).
+- **LED y buzzer más rápidos:** antes iban en el mismo bucle que los envíos a Supabase y solo se
+  actualizaban entre envío y envío (el LED tardaba ~4 s en llegar al brillo). Ahora corren en un
+  hilo propio y el caudal se recalcula cada 250 ms: el LED se enciende en ~0,15 s y llega al brillo
+  en ~0,6 s; el buzzer suena en ~0,6 s (medido con la placa simulada).
+- **Válvula al revés:** si el LED del relé se enciende con *Abrir* pero el agua pasa con *Cerrar*,
+  la válvula está en los bornes COM–NC: pasarla a **COM–NO** (así, si se corta la luz, el agua
+  queda cortada). Si no se puede, `VALVULA_INVERTIDA = True` en `config.py`.
+
+## 7. Cómo probar antes del examen
 
 ```bash
 cd Back
