@@ -1,11 +1,11 @@
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import type { EstadoDispositivo, LecturaCaudal, ModoValvula, ResumenCaudal } from "../types/api";
+import type { EstadoDispositivo, EstadoLed, ModoValvula, ResumenCaudal } from "../types/api";
 import type { PuntoLectura } from "./charts/ejeTiempo";
 import { SerieTiempoChart } from "./charts/SerieTiempoChart";
-import { COLOR_AGUA, COLOR_CAUDAL, COLOR_LED, COLOR_UMBRAL, COLOR_VALVULA } from "./charts/palette";
-import { aguaPct, UMBRAL_FUGA_PCT } from "../utils/agua";
-
+import { Dona } from "./charts/GraficasBI";
+import { COLOR_AGUA, COLOR_CAUDAL, COLOR_DESTACADO, COLOR_LED, COLOR_UMBRAL, COLOR_VALVULA } from "./charts/palette";
+import { UMBRAL_FUGA_PCT } from "../utils/agua";
 
 const TEXTO_LED: Record<string, string> = {
   apagado: "Apagado",
@@ -33,32 +33,53 @@ const TEXTO_MOTIVO: Record<string, string> = {
   limite: "Cerrada: se alcanzó el límite diario",
 };
 
-interface Comun {
-  ultima: LecturaCaudal | null;
-  enVivo: boolean;
-  puntos: PuntoLectura[];
-  sinDatos: ReactNode;
+// --- Tarjeta KPI (fila superior, como las tarjetas de Power BI) -------------
+
+export function Kpi({
+  titulo, valor, unidad, detalle, destacada = false, icono, tendencia,
+}: {
+  titulo: string;
+  valor: ReactNode;
+  unidad?: string;
+  detalle?: ReactNode;
+  destacada?: boolean;
+  icono?: ReactNode;
+  tendencia?: ReactNode;
+}) {
+  return (
+    <article className={`kpi ${destacada ? "kpi-destacada" : ""}`}>
+      <header>
+        <h3>{titulo}</h3>
+        {icono && <span className="kpi-icono" aria-hidden="true">{icono}</span>}
+      </header>
+      <p className="kpi-valor">
+        {valor}
+        {unidad && <small> {unidad}</small>}
+      </p>
+      {(detalle || tendencia) && (
+        <footer>
+          {tendencia}
+          {detalle && <span>{detalle}</span>}
+        </footer>
+      )}
+    </article>
+  );
 }
 
-function Grafica({ puntos, sinDatos, children }: { puntos: PuntoLectura[]; sinDatos: ReactNode; children: ReactNode }) {
-  return <div className="panel-grafica">{puntos.length === 0 ? <p className="muted">{sinDatos}</p> : children}</div>;
-}
+// --- Límite diario: dona con el % usado ----------------------------------
 
-// --- Sensor de flujo YF-S201 ----------------------------------------------
-
-export function PanelFlujo({
-  ultima, enVivo, puntos, sinDatos, estado, resumen, onGuardarLimite,
-}: Comun & {
+export function PanelLimite({
+  estado, onGuardarLimite,
+}: {
   estado: EstadoDispositivo | null;
-  resumen: ResumenCaudal | null;
-  // Sin esta función el panel es de solo lectura (superadmin mirando a otro usuario)
   onGuardarLimite?: (litros: number | null) => Promise<void>;
 }) {
   const [editando, setEditando] = useState(false);
   const [limite, setLimite] = useState("");
   const limiteActual = estado?.limite_diario_l ?? null;
   const consumo = estado?.consumo_hoy_l ?? 0;
-  const porcentaje = limiteActual ? Math.min(100, (consumo / limiteActual) * 100) : 0;
+  const porcentaje = limiteActual ? (consumo / limiteActual) * 100 : 0;
+  const color = porcentaje >= 100 ? COLOR_UMBRAL : porcentaje >= 80 ? COLOR_DESTACADO : COLOR_CAUDAL;
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -67,67 +88,171 @@ export function PanelFlujo({
   }
 
   return (
-    <section className="panel-componente">
+    <article className="bi-card">
       <header>
-        <h3>Sensor de flujo YF-S201</h3>
-        <p>Caudal y consumo del día</p>
+        <h3>Límite diario</h3>
+        <p>Consumo de hoy respecto al límite</p>
       </header>
-      <div className="panel-indicadores">
-        <div className="valor-grande" style={{ color: COLOR_CAUDAL }}>
-          {enVivo && ultima ? Number(ultima.caudal_lmin).toFixed(1) : "—"} <small>L/min</small>
-        </div>
-        <div className="panel-limite">
-          <span>
-            Hoy: <strong>{consumo.toFixed(1)} L</strong>
-            {limiteActual ? ` de ${limiteActual} L` : " · sin límite diario"}
-          </span>
-          {limiteActual !== null && (
-            <div className="barra"><div style={{ width: `${porcentaje}%`, background: porcentaje >= 100 ? COLOR_UMBRAL : COLOR_CAUDAL }} /></div>
-          )}
-          {!onGuardarLimite ? null : editando ? (
-            <form className="limite-form" onSubmit={onSubmit}>
-              <input type="number" min={0.1} step="any" value={limite} onChange={(e) => setLimite(e.target.value)} placeholder="Litros (vacío = sin límite)" autoFocus />
-              <button type="submit">Guardar</button>
-              <button type="button" className="btn-link" onClick={() => setEditando(false)}>Cancelar</button>
-            </form>
-          ) : (
-            <button type="button" className="btn-link" onClick={() => { setLimite(limiteActual ? String(limiteActual) : ""); setEditando(true); }}>
-              {limiteActual ? "Cambiar límite diario" : "Definir límite diario"}
-            </button>
-          )}
-        </div>
-      </div>
-      <p className="panel-detalle">
-        {resumen
-          ? `En el rango: ${resumen.litros_consumidos.toFixed(1)} L · máximo ${resumen.caudal_maximo.toFixed(1)} L/min`
-          : " "}
-        {ultima && ` · Volumen desde que se encendió: ${Number(ultima.volumen_l).toFixed(1)} L`}
-      </p>
-      <Grafica puntos={puntos} sinDatos={sinDatos}>
-        <SerieTiempoChart puntos={puntos} campo="caudal" tipo="area" color={COLOR_CAUDAL} unidad="L/min" />
-      </Grafica>
-    </section>
+      {limiteActual ? (
+        <Dona porcentaje={porcentaje} color={color} etiqueta="del límite" />
+      ) : (
+        <div className="dona-vacia"><strong>Sin límite</strong><small>El agua nunca se corta por consumo</small></div>
+      )}
+      <dl className="leyenda-bi">
+        <div><dt><i style={{ background: color }} />Consumido hoy</dt><dd>{consumo.toFixed(1)} L</dd></div>
+        <div><dt><i style={{ background: "#E5E9F0" }} />Disponible</dt><dd>{limiteActual ? `${Math.max(0, limiteActual - consumo).toFixed(1)} L` : "—"}</dd></div>
+        <div><dt><i style={{ background: "transparent", border: "1px solid #C3CAD5" }} />Límite</dt><dd>{limiteActual ? `${limiteActual} L` : "—"}</dd></div>
+      </dl>
+      {!onGuardarLimite ? null : editando ? (
+        <form className="limite-form" onSubmit={onSubmit}>
+          <input type="number" min={0.1} step="any" value={limite} onChange={(e) => setLimite(e.target.value)} placeholder="Litros (vacío = sin límite)" aria-label="Límite diario en litros" autoFocus />
+          <button type="submit">Guardar</button>
+          <button type="button" className="btn-link" onClick={() => setEditando(false)}>Cancelar</button>
+        </form>
+      ) : (
+        <button type="button" className="btn-pildora" onClick={() => { setLimite(limiteActual ? String(limiteActual) : ""); setEditando(true); }}>
+          {limiteActual ? "Cambiar límite" : "Definir límite"}
+        </button>
+      )}
+    </article>
   );
 }
 
-// --- Sensor de agua T1592 --------------------------------------------------
+// --- Electroválvula --------------------------------------------------------
+
+export interface OrdenPendiente {
+  modo: ModoValvula;
+  desde: number;
+  // Lo que tiene que reportar el ESP32 para dar la orden por cumplida
+  // (null mientras el servidor no respondió)
+  abrir: boolean | null;
+}
+
+export function PanelValvula({
+  abierta, enVivo, estado, resumen, pendiente, onModo, onConfirmarFuga, puntos, sinDatos,
+}: {
+  // Lo que reporta el ESP32 en vivo (null si no hay datos)
+  abierta: boolean | null;
+  enVivo: boolean;
+  estado: EstadoDispositivo | null;
+  resumen: ResumenCaudal | null;
+  // Orden enviada que el ESP32 todavía no confirmó
+  pendiente: OrdenPendiente | null;
+  onModo?: (modo: ModoValvula) => Promise<void>;
+  onConfirmarFuga?: () => Promise<void>;
+  puntos: PuntoLectura[];
+  sinDatos: ReactNode;
+}) {
+  const fugasPendientes = estado?.fugas_pendientes ?? 0;
+  const modo = estado?.modo ?? "auto";
+  // Mientras el ESP32 no confirma, se muestra "Abriendo…/Cerrando…" en vez del
+  // estado viejo (antes parecía que la válvula hacía lo contrario de lo pedido)
+  const debeAbrir = pendiente
+    ? pendiente.abrir ?? (pendiente.modo === "abierta" ? true : pendiente.modo === "cerrada" ? false : abierta)
+    : null;
+  const transicion = enVivo && abierta !== null && debeAbrir !== null && abierta !== debeAbrir;
+  const texto = abierta === null ? "SIN DATOS" : transicion ? (debeAbrir ? "ABRIENDO…" : "CERRANDO…") : abierta ? "ABIERTA" : "CERRADA";
+  const clase = abierta === null ? "" : transicion ? "transicion" : abierta ? "abierta" : "cerrada";
+  const motivo = estado?.motivo ? TEXTO_MOTIVO[estado.motivo] : abierta === false && enVivo ? "Cerrada por el ESP32 (fuga detectada localmente)" : null;
+
+  return (
+    <article className="bi-card">
+      <header>
+        <h3>Electroválvula <span className="etiqueta-actuador">actuador</span></h3>
+        <p>Control remoto en tiempo real</p>
+      </header>
+      <div className="valvula-estado">
+        <div className={`pastilla ${clase}`} role="status" aria-live="polite">{texto}</div>
+        <span className="panel-detalle">{motivo ?? (modo === "abierta" ? "Abierta manualmente" : "Modo automático")}</span>
+      </div>
+      {onModo && (
+        <div className="botones-modo" role="group" aria-label="Modo de la válvula">
+          {(["abierta", "cerrada", "auto"] as ModoValvula[]).map((m) => (
+            <button key={m} type="button" className={m === modo ? "activa" : ""} aria-pressed={m === modo} onClick={() => onModo(m)}>
+              {m === "abierta" ? "Abrir" : m === "cerrada" ? "Cerrar" : "Automático"}
+            </button>
+          ))}
+        </div>
+      )}
+      {fugasPendientes > 0 && onConfirmarFuga && (
+        <div className="alerta-fuga">
+          <span>Hay una fuga sin confirmar: la válvula no se abre hasta que la confirmes.</span>
+          <button type="button" onClick={onConfirmarFuga}>Ya revisé la fuga</button>
+        </div>
+      )}
+      <p className="panel-detalle">
+        {transicion && "Orden enviada por WebSocket · el ESP32 la aplica en ~1 s"}
+        {!transicion && resumen && `En el rango estuvo cerrada ${resumen.minutos_valvula_cerrada} min`}
+        {!enVivo && " · La orden llega al ESP32 cuando vuelva a conectarse"}
+      </p>
+      <div className="panel-grafica mini">
+        {puntos.length === 0 ? <p className="muted">{sinDatos}</p> : (
+          <SerieTiempoChart puntos={puntos} campo="valvula" tipo="escalon" color={COLOR_VALVULA} unidad="" dominioY={[0, 1]} alto={110}
+            formatoValor={(v) => (v >= 0.5 ? "abierta" : "cerrada")} />
+        )}
+      </div>
+    </article>
+  );
+}
+
+// --- LED RGB (gemelo digital) -----------------------------------------------
+
+export function PanelLed({ estadoLed, brillo, enVivo }: { estadoLed: EstadoLed | null; brillo: number; enVivo: boolean }) {
+  const e = enVivo ? estadoLed ?? "apagado" : "apagado";
+  const b = enVivo ? brillo : 0;
+  const color = COLOR_LED[e] ?? COLOR_LED.apagado;
+  const parpadea = e === "fuga" || e === "vinculando" || e === "limite";
+
+  return (
+    <article className="bi-card">
+      <header>
+        <h3>LED RGB <span className="etiqueta-actuador">actuador</span></h3>
+        <p>Gemelo digital del LED físico</p>
+      </header>
+      <div className="led-fila">
+        <div
+          className={`led-virtual ${parpadea ? "parpadea" : ""} ${e === "fuga" ? "fuga" : ""}`}
+          style={{ ["--color" as string]: color, ["--brillo" as string]: `${Math.max(b, e === "apagado" ? 0 : 20) / 100}` }}
+        />
+        <div>
+          <div className="estado-texto" style={{ color: e === "apagado" ? "var(--text-muted)" : color }}>
+            {enVivo ? `${TEXTO_LED[e] ?? e} · ${b} %` : "Sin datos"}
+          </div>
+          <span className="panel-detalle">{enVivo ? SIGNIFICADO_LED[e] : "El dispositivo no está enviando datos"}</span>
+        </div>
+      </div>
+      <div className="leyenda-led">
+        {(["verde", "amarillo", "rojo", "fuga"] as const).map((k) => (
+          <span key={k}><i style={{ background: COLOR_LED[k] }} />{k}</span>
+        ))}
+      </div>
+    </article>
+  );
+}
+
+// --- Sensor de agua T1592 (oculto hasta que se instale) ---------------------
 
 export function PanelAgua({
-  ultima, enVivo, puntos, sinDatos, estado, onConfirmarFuga,
-}: Comun & { estado: EstadoDispositivo | null; onConfirmarFuga?: () => Promise<void> }) {
-  const pct = enVivo ? aguaPct(ultima?.nivel_agua) : null;
+  pct, estado, puntos, sinDatos, onConfirmarFuga,
+}: {
+  pct: number | null;
+  estado: EstadoDispositivo | null;
+  puntos: PuntoLectura[];
+  sinDatos: ReactNode;
+  onConfirmarFuga?: () => Promise<void>;
+}) {
   const pendientes = estado?.fugas_pendientes ?? 0;
   const mojado = pct !== null && pct >= UMBRAL_FUGA_PCT;
   const texto = pct === null ? "Sin datos" : mojado ? "FUGA" : pct > 10 ? "HÚMEDO" : "SECO";
   const color = pct === null ? "var(--text-muted)" : mojado ? COLOR_UMBRAL : pct > 10 ? "#F4A300" : "#2CA02C";
 
   return (
-    <section className="panel-componente">
+    <article className="bi-card">
       <header>
         <h3>Sensor de agua T1592</h3>
-        <p>Detección de agua en el piso, bajo la instalación</p>
+        <p>Detección de agua en el piso</p>
       </header>
-      <div className="panel-indicadores">
+      <div className="led-fila">
         <div className="medidor" style={{ ["--pct" as string]: `${pct ?? 0}`, ["--color" as string]: color }}>
           <div className="medidor-arco" />
           <div className="medidor-umbral" style={{ transform: `rotate(${(UMBRAL_FUGA_PCT / 100) * 180 - 90}deg)` }} />
@@ -136,128 +261,21 @@ export function PanelAgua({
         <div>
           <div className="estado-texto" style={{ color }}>{texto}</div>
           <span className="panel-detalle">Umbral de fuga: {UMBRAL_FUGA_PCT} %</span>
-          {pendientes > 0 && (
+          {pendientes > 0 && onConfirmarFuga && (
             <div className="alerta-fuga">
               <span>Fuga sin confirmar: la válvula sigue cerrada.</span>
-              {onConfirmarFuga && <button type="button" onClick={onConfirmarFuga}>Ya revisé la fuga</button>}
-            </div>
-          )}
-        </div>
-      </div>
-      <Grafica puntos={puntos} sinDatos={sinDatos}>
-        <SerieTiempoChart
-          puntos={puntos} campo="agua" tipo="area" color={COLOR_AGUA} unidad="%" dominioY={[0, 100]}
-          umbral={{ valor: UMBRAL_FUGA_PCT, etiqueta: "umbral de fuga", color: COLOR_UMBRAL }}
-          formatoValor={(v) => `${Math.round(v)} % mojado`}
-        />
-      </Grafica>
-    </section>
-  );
-}
-
-// --- Electroválvula --------------------------------------------------------
-
-export function PanelValvula({
-  ultima, enVivo, puntos, sinDatos, estado, resumen, onModo, onConfirmarFuga,
-}: Comun & {
-  estado: EstadoDispositivo | null;
-  resumen: ResumenCaudal | null;
-  onModo?: (modo: ModoValvula) => Promise<void>;
-  // Mientras haya una fuga sin confirmar, el servidor manda cerrar aunque se toque "Abrir".
-  // El botón está también acá porque el panel del sensor de agua puede estar oculto.
-  onConfirmarFuga?: () => Promise<void>;
-}) {
-  const fugasPendientes = estado?.fugas_pendientes ?? 0;
-  // Lo que reportó el ESP32 en su última lectura; si no está en línea, lo que debería hacer
-  const abierta = enVivo && ultima?.valvula_abierta !== null && ultima?.valvula_abierta !== undefined
-    ? ultima.valvula_abierta
-    : estado ? estado.valvula === "abrir" : null;
-  const modo = estado?.modo ?? "auto";
-  const motivo = estado?.motivo ? TEXTO_MOTIVO[estado.motivo] : abierta === false ? "Cerrada por el ESP32 (fuga detectada localmente)" : null;
-  // La orden ya está guardada pero el ESP32 todavía no la aplicó (la recibe en su próximo envío)
-  const esperandoEsp32 = enVivo && estado !== null && abierta !== null && (
-    (estado.valvula === "cerrar" && abierta) || (estado.valvula === "abrir" && !abierta && !ultima?.fuga)
-  );
-
-  return (
-    <section className="panel-componente">
-      <header>
-        <h3>Electroválvula <span className="etiqueta-actuador">actuador</span></h3>
-        <p>Estado, control y historial</p>
-      </header>
-      <div className="panel-indicadores">
-        <div className={`pastilla ${abierta === null ? "" : abierta ? "abierta" : "cerrada"}`}>
-          {abierta === null ? "SIN DATOS" : abierta ? "ABIERTA" : "CERRADA"}
-        </div>
-        <div className="valvula-info">
-          <span className="panel-detalle">{motivo ?? (modo === "abierta" ? "Abierta manualmente" : "Modo automático")}</span>
-          {onModo && <div className="botones-modo">
-            {(["abierta", "cerrada", "auto"] as ModoValvula[]).map((m) => (
-              <button key={m} type="button" className={m === modo ? "activa" : ""} onClick={() => onModo(m)}>
-                {m === "abierta" ? "Abrir" : m === "cerrada" ? "Cerrar" : "Automático"}
-              </button>
-            ))}
-          </div>}
-          {fugasPendientes > 0 && onConfirmarFuga && (
-            <div className="alerta-fuga">
-              <span>Hay una fuga sin confirmar: la válvula no se abre hasta que la confirmes.</span>
               <button type="button" onClick={onConfirmarFuga}>Ya revisé la fuga</button>
             </div>
           )}
         </div>
       </div>
-      <p className="panel-detalle">
-        {resumen ? `En el rango estuvo cerrada ${resumen.minutos_valvula_cerrada} min` : " "}
-        {esperandoEsp32 && ` · Orden enviada: ${estado?.valvula}. El ESP32 la aplica en su próximo envío (unos 5 s)`}
-        {!enVivo && " · La orden llega al ESP32 cuando vuelva a conectarse"}
-      </p>
-      <Grafica puntos={puntos} sinDatos={sinDatos}>
-        <SerieTiempoChart
-          puntos={puntos} campo="valvula" tipo="escalon" color={COLOR_VALVULA} unidad="" dominioY={[0, 1]}
-          formatoValor={(v) => (v >= 0.5 ? "abierta" : "cerrada")}
-        />
-      </Grafica>
-    </section>
-  );
-}
-
-// --- LED RGB ---------------------------------------------------------------
-
-export function PanelLed({ ultima, enVivo, puntos, sinDatos }: Comun) {
-  const estadoLed = enVivo ? ultima?.led_estado ?? "apagado" : "apagado";
-  const brillo = enVivo ? ultima?.led_brillo ?? 0 : 0;
-  const color = COLOR_LED[estadoLed] ?? COLOR_LED.apagado;
-  const parpadea = estadoLed === "fuga" || estadoLed === "vinculando" || estadoLed === "limite";
-
-  return (
-    <section className="panel-componente">
-      <header>
-        <h3>LED RGB <span className="etiqueta-actuador">actuador</span></h3>
-        <p>Gemelo digital: el mismo color y brillo que el LED físico</p>
-      </header>
-      <div className="panel-indicadores">
-        <div
-          className={`led-virtual ${parpadea ? "parpadea" : ""} ${estadoLed === "fuga" ? "fuga" : ""}`}
-          style={{ ["--color" as string]: color, ["--brillo" as string]: `${Math.max(brillo, estadoLed === "apagado" ? 0 : 20) / 100}` }}
-        />
-        <div>
-          <div className="estado-texto" style={{ color: estadoLed === "apagado" ? "var(--text-muted)" : color }}>
-            {enVivo ? `${TEXTO_LED[estadoLed] ?? estadoLed} · ${brillo} %` : "Sin datos"}
-          </div>
-          <span className="panel-detalle">{enVivo ? SIGNIFICADO_LED[estadoLed] : "El dispositivo no está enviando datos"}</span>
-          <div className="leyenda-led">
-            {(["verde", "amarillo", "rojo", "fuga"] as const).map((e) => (
-              <span key={e}><i style={{ background: COLOR_LED[e] }} />{e === "fuga" ? "fuga" : e}</span>
-            ))}
-          </div>
-        </div>
+      <div className="panel-grafica mini">
+        {puntos.length === 0 ? <p className="muted">{sinDatos}</p> : (
+          <SerieTiempoChart puntos={puntos} campo="agua" tipo="area" color={COLOR_AGUA} unidad="%" dominioY={[0, 100]} alto={120}
+            umbral={{ valor: UMBRAL_FUGA_PCT, etiqueta: "umbral de fuga", color: COLOR_UMBRAL }}
+            formatoValor={(v) => `${Math.round(v)} % mojado`} />
+        )}
       </div>
-      <Grafica puntos={puntos} sinDatos={sinDatos}>
-        <SerieTiempoChart
-          puntos={puntos} campo="ledBrillo" tipo="barras" color={COLOR_LED.verde} unidad="%" dominioY={[0, 100]}
-          formatoValor={(v) => `${Math.round(v)} % de brillo`}
-        />
-      </Grafica>
-    </section>
+    </article>
   );
 }

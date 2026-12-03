@@ -1,6 +1,6 @@
 # ESP32 de AquaControl (MicroPython)
 
-El ESP32 mide el caudal (YF-S201) y el agua en el piso (T1592), maneja la electroválvula con un relé y el LED RGB, cada 5 s arma una lectura y la envía **directo a Supabase** apenas la mide. No pasa por ngrok: el plan gratuito de ngrok permite 20 000 peticiones por mes y un ESP32 enviando cada 5 s haría ~518 000.
+El ESP32 mide el caudal (YF-S201) y el agua en el piso (T1592), maneja la electroválvula con un relé y el LED RGB, cada 5 s arma una lectura y la guarda **directo en Supabase** (`registrar_lecturas`), y en los segundos intermedios manda un **pulso** (`pulso_dispositivo`) con el estado instantáneo, que no guarda filas pero actualiza el dashboard en vivo y trae la orden de la válvula. No pasa por ngrok: el plan gratuito de ngrok permite 20 000 peticiones por mes y un ESP32 enviando cada 5 s haría ~518 000.
 
 La conexión HTTPS con Supabase **queda abierta** (`cliente_http.py`, HTTP/1.1 con `Connection: keep-alive`). Antes se usaba `urequests`, que abre una conexión nueva en cada envío: DNS + TCP + saludo TLS le llevan 3 a 5 s al ESP32, y eso producía los cortes `ETIMEDOUT` y las demoras de 5 a 10 s en el dashboard. Ahora el saludo se hace una sola vez y cada envío tarda lo que tarda la ida y vuelta. Si la conexión se corta (Wi-Fi, servidor que la cierra por inactividad, `Connection: close`) se reabre sola en el próximo envío y las lecturas siguen en la cola hasta que Supabase las confirma.
 
@@ -39,7 +39,7 @@ Para empezar de cero (otra red Wi-Fi u otro dueño): mantener el botón **BOOT**
 |---|---|
 | Agua en el piso (T1592 > 1500 de 4095) | Cierra la válvula al instante, aunque no haya Internet. Se reabre cuando el usuario confirma la fuga en el dashboard y el piso está seco. |
 | Límite diario alcanzado (modo automático) | Cierra la válvula. Lleva la cuenta también sin Internet. Se reabre al día siguiente o si el usuario sube el límite. |
-| El usuario abre o cierra la válvula en el dashboard | La orden llega en la respuesta del próximo envío (hasta ~5 s). |
+| El usuario abre o cierra la válvula en el dashboard | La orden llega en la respuesta del próximo pulso (~1 s). Apenas el ESP32 mueve la válvula manda un pulso extra, así el dashboard la ve cambiar enseguida. |
 | Se corta la conexión con Supabase | El próximo envío la reabre (3 a 5 s esa única vez). Si falla, reintenta cada 5 s; las lecturas quedan en la cola. Un envío que se quedó sin respuesta (timeout) no se repite al instante: la lectura sale en el siguiente intento. |
 | Sin Wi-Fi | Sigue midiendo y controlando la válvula; guarda hasta 120 lecturas (~10 min) y las envía al volver, con su hora real. |
 | Lo desvinculan desde el dashboard | Borra su token y vuelve a mostrar el código. |

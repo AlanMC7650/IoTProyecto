@@ -1,6 +1,7 @@
 import { DispositivoRepository } from "../repositories/dispositivo.repository";
 import { EventoRepository } from "../repositories/evento.repository";
 import { AppError } from "../utils/AppError";
+import { RealtimeService } from "./realtime.service";
 import { TokenPayload } from "../utils/jwt";
 import { Dispositivo, ModoValvula } from "../entities/Dispositivo";
 import {
@@ -45,6 +46,14 @@ function conEstado(dispositivo: Dispositivo) {
     !!dispositivo.ultima_conexion &&
     Date.now() - dispositivo.ultima_conexion.getTime() < MS_EN_LINEA;
   return { ...dispositivo, en_linea };
+}
+
+// Lee el estado (orden de la válvula, motivo, consumo) y lo manda a todas las
+// pantallas que miran el dispositivo
+async function publicarEstado(id_dispositivo: number) {
+  const estado = await DispositivoRepository.estado(id_dispositivo);
+  RealtimeService.publicarEstado(id_dispositivo, estado);
+  return estado;
 }
 
 export const DispositivoService = {
@@ -173,10 +182,14 @@ export const DispositivoService = {
     }
 
     await DispositivoRepository.actualizar(id_dispositivo, cambios);
+    if (cambios.limite_diario_l !== undefined) {
+      await publicarEstado(id_dispositivo);
+    }
     return conEstado(await this.obtenerPropio(id_dispositivo, id_cliente));
   },
 
-  // El ESP32 recibe el modo en la respuesta de su próximo envío (hasta ~5 s)
+  // El ESP32 recibe la orden en la respuesta de su próximo pulso (~1 s).
+  // Las pantallas abiertas la reciben al instante por el WebSocket.
   async cambiarValvula(id_dispositivo: number, id_cliente: number, data: ValvulaDTO) {
     const actual = await this.obtenerPropio(id_dispositivo, id_cliente);
     const modo = data?.modo;
@@ -187,7 +200,7 @@ export const DispositivoService = {
       await DispositivoRepository.actualizar(id_dispositivo, { valvula_modo: modo });
       await EventoRepository.crear(id_dispositivo, "VALVULA", TEXTO_MODO[modo]);
     }
-    return DispositivoRepository.estado(id_dispositivo);
+    return publicarEstado(id_dispositivo);
   },
 
   async estado(id_dispositivo: number, cliente: TokenPayload) {
@@ -210,7 +223,7 @@ export const DispositivoService = {
   async atenderFugas(id_dispositivo: number, id_cliente: number) {
     await this.obtenerPropio(id_dispositivo, id_cliente);
     await EventoRepository.atenderFugas(id_dispositivo);
-    return DispositivoRepository.estado(id_dispositivo);
+    return publicarEstado(id_dispositivo);
   },
 
   async desvincular(id_dispositivo: number, id_cliente: number) {

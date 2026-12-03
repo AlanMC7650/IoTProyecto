@@ -8,3 +8,4 @@ ngrok.yml
 ESP32/config.py
 *.zip
 __pycache__/
+.playwright-mcp/

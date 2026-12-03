@@ -9,10 +9,14 @@
 #   2. Se anuncia en Supabase con su MAC y muestra su código (LED azul parpadeando).
 #   3. El usuario escribe ese código en el dashboard; el ESP32 recibe su token y
 #      lo guarda en token.json.
-#   4. Cada 5 s arma una lectura y la manda a Supabase apenas se mide, por una
-#      conexión HTTPS que queda abierta (cliente_http.py); si no hay conexión
-#      queda en una cola y se envía al volver. Aplica la orden de la válvula que
-#      viene en la respuesta (la orden del dashboard tarda hasta ~5 s en llegar).
+#   4. Cada 5 s arma una lectura y la guarda en Supabase (registrar_lecturas);
+#      si no hay conexión queda en una cola y se envía al volver.
+#   5. En los segundos intermedios manda un "pulso" (pulso_dispositivo) con el
+#      estado instantáneo: no guarda filas, solo actualiza el dashboard en vivo.
+#      Todo va por UNA conexión TLS que queda abierta (socket keep-alive,
+#      cliente_http.py), así cada envío tarda ~0,1-0,5 s.
+#      Cada respuesta trae la orden de la válvula: una orden del dashboard
+#      llega al ESP32 en ~1 s.
 # La fuga y el límite diario se resuelven acá mismo, aunque no haya Internet.
 # Mantener presionado el botón BOOT 5 s borra el Wi-Fi y la vinculación.
 
@@ -53,7 +57,7 @@ CAUDAL_ALTO = 8.0            # L/min: rojo
 # INTERVALO_LECTURA_S sigue en 5 porque el Back y el Front cuentan con eso
 # (SEGUNDOS_POR_LECTURA).
 INTERVALO_LECTURA_S = 5      # cada cuánto se arma una lectura y se agrega a la cola
-INTERVALO_ENVIO_S = 1        # cada cuánto se revisa la cola y se manda lo que haya
+INTERVALO_ENVIO_S = 1        # cada cuánto se manda algo: la cola, o si no hay nada, un pulso
 ESPERA_TRAS_ERROR_S = 5      # después de un error de red, para no bloquear en cada vuelta
 INTERVALO_ANUNCIO_S = 5      # sin vincular: cada cuánto pregunta si ya lo vincularon
 MAX_COLA = 120               # ~10 minutos sin conexión
@@ -218,12 +222,55 @@ def enviar_cola():
 
     mensaje = str(datos.get("message", "")) if isinstance(datos, dict) else ""
     print("Envío rechazado:", codigo_http, mensaje)
+    revisar_token(mensaje)
+    return None
+
+
+def revisar_token(mensaje):
+    global token
     if "token" in mensaje:
         # Lo desvincularon desde el dashboard: vuelve a anunciarse
         token = None
         borrar(ARCHIVO_TOKEN)
         del cola[:]
+
+
+def enviar_pulso():
+    """Estado instantáneo, sin guardar fila. Devuelve la respuesta o None."""
+    codigo_http, datos = rpc("pulso_dispositivo", {"p_token": token, "p_vivo": {
+        "caudal_lmin": round(caudal, 3),
+        "volumen_l": round(total_pulsos / PULSOS_POR_LITRO, 3),
+        "nivel_agua": nivel_actual,
+        "fuga": fuga_local,
+        "valvula_abierta": valvula_abierta,
+        "led_estado": led_estado,
+        "led_brillo": int(brillo * 100),
+    }})
+    if codigo_http == 200 and datos:
+        return datos
+    mensaje = str(datos.get("message", "")) if isinstance(datos, dict) else ""
+    print("Pulso rechazado:", codigo_http, mensaje)
+    revisar_token(mensaje)
     return None
+
+
+def aplicar_respuesta(respuesta):
+    """La respuesta de Supabase (lectura o pulso) trae la orden y el estado."""
+    global consumo_servidor, litros_desde_respuesta, limite, modo, fugas_pendientes
+    global PULSOS_POR_LITRO, motivo, orden_valvula
+    consumo_servidor = float(respuesta.get("consumo_hoy_l") or 0)
+    litros_desde_respuesta = 0.0
+    limite = respuesta.get("limite_diario_l")
+    limite = float(limite) if limite is not None else None
+    modo = respuesta.get("modo", "auto")
+    fugas_pendientes = int(respuesta.get("fugas_pendientes") or 0)
+    PULSOS_POR_LITRO = float(respuesta.get("pulsos_por_litro") or PULSOS_POR_LITRO)
+    motivo = respuesta.get("motivo")
+    nueva = respuesta.get("valvula", "abrir")
+    if nueva != orden_valvula:
+        orden_valvula = nueva
+        guardar_json(ARCHIVO_TOKEN, {"token": token, "valvula": orden_valvula})
+        print("Orden del servidor: válvula", nueva, "-", motivo)
 
 
 # --- Estado del programa -------------------------------------------------------
@@ -231,6 +278,7 @@ cola = []                   # (ticks_ms, lectura)
 total_pulsos = 0
 pulsos_intervalo = 0
 nivel_intervalo = 0
+nivel_actual = 0
 fuga_local = False          # se activa al detectar agua y se libera al confirmarla
 segundos_seco = 0
 consumo_servidor = 0.0      # litros de hoy según Supabase
@@ -292,6 +340,7 @@ while True:
         litros_desde_respuesta += n / PULSOS_POR_LITRO
         caudal = (n / dt) / FACTOR_K
         nivel = leer_nivel_agua()
+        nivel_actual = nivel
         nivel_intervalo = max(nivel_intervalo, nivel)
 
         if nivel >= UMBRAL_FUGA:
@@ -315,6 +364,8 @@ while True:
             valvula_abierta = abrir
             mover_valvula(abrir)
             print("Válvula", "ABIERTA" if abrir else "CERRADA")
+            # Avisar ya mismo al dashboard que la válvula se movió (no esperar al próximo segundo)
+            espera_envio_ms = 0
 
     # --- Lectura, cada INTERVALO_LECTURA_S: se arma y se agrega a la cola ---
     # Después de un envío (que bloquea unos segundos) dt sale más largo: está bien,
@@ -373,20 +424,15 @@ while True:
                         if respuesta is None:
                             espera_envio_ms = ESPERA_TRAS_ERROR_S * 1000   # rechazado: no insistir cada segundo
                             break
-                        consumo_servidor = float(respuesta.get("consumo_hoy_l") or 0)
-                        litros_desde_respuesta = 0.0
-                        limite = respuesta.get("limite_diario_l")
-                        limite = float(limite) if limite is not None else None
-                        modo = respuesta.get("modo", "auto")
-                        fugas_pendientes = int(respuesta.get("fugas_pendientes") or 0)
-                        PULSOS_POR_LITRO = float(respuesta.get("pulsos_por_litro") or PULSOS_POR_LITRO)
-                        motivo = respuesta.get("motivo")
-                        nueva = respuesta.get("valvula", "abrir")
-                        if nueva != orden_valvula:
-                            orden_valvula = nueva
-                            guardar_json(ARCHIVO_TOKEN, {"token": token, "valvula": orden_valvula})
-                            print("Orden del servidor: válvula", nueva, "-", respuesta.get("motivo"))
+                        aplicar_respuesta(respuesta)
                     print("Caudal", round(caudal, 2), "L/min · hoy", consumo_servidor, "L · cola", len(cola))
+                else:
+                    # Nada que guardar este segundo: pulso en vivo (y de paso trae la orden)
+                    respuesta = enviar_pulso()
+                    if respuesta is None:
+                        espera_envio_ms = ESPERA_TRAS_ERROR_S * 1000
+                    else:
+                        aplicar_respuesta(respuesta)
             except Exception as e:
                 supabase.cerrar()
                 espera_envio_ms = ESPERA_TRAS_ERROR_S * 1000

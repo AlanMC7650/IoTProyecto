@@ -6,6 +6,7 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
     "simular": "ts-node --transpile-only scripts/simular-esp32.ts",
+    "migrar": "ts-node --transpile-only scripts/migrar.ts",
     "front": "npm --prefix ../Front run build && node scripts/copiar-front.js",
     "tunnel": "ngrok start --config ngrok.yml backend"
   },
@@ -21,7 +22,8 @@
     "jsonwebtoken": "^9.0.3",
     "pg": "^8.23.0",
     "reflect-metadata": "^0.2.2",
-    "typeorm": "^1.1.1"
+    "typeorm": "^1.1.1",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
@@ -30,6 +32,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.4.1",
     "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.9.3"
   }

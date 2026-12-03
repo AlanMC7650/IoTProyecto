@@ -103,7 +103,20 @@ export interface Evento {
   atendido: boolean;
 }
 
-// Mensaje del canal de tiempo real (/api/stream)
+// Estado instantáneo que el ESP32 manda cada ~1 s (pulso_dispositivo). No se
+// guarda en la base: solo viaja por el WebSocket.
+export interface EstadoVivo {
+  caudal_lmin: number;
+  volumen_l: number;
+  nivel_agua: number | null;
+  fuga: boolean;
+  valvula_abierta: boolean | null;
+  led_estado: EstadoLed | null;
+  led_brillo: number | null;
+  fecha: string;
+}
+
+// Mensaje "lectura" del canal de tiempo real (/api/ws)
 export interface MensajeTiempoReal {
   id_dispositivo: number;
   lectura: LecturaCaudal;

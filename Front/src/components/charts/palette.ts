@@ -17,3 +17,6 @@ export const COLOR_LED: Record<string, string> = {
 export const GRID_COLOR = "#E7ECEB";
 export const AXIS_COLOR = "#D7E0DE";
 export const TEXT_MUTED = "#8D99AE";
+
+// Acento de las gráficas estilo Power BI: máximo, hora/día en curso, umbrales
+export const COLOR_DESTACADO = "#F4A261";

@@ -9,6 +9,7 @@ import { AppDataSource } from "./config/data-source";
 import router from "./routes";
 import { errorHandler } from "./middlewares/errorHandler";
 import { RealtimeService } from "./services/realtime.service";
+import { WebSocketService } from "./services/websocket.service";
 
 dotenv.config();
 
@@ -46,7 +47,7 @@ AppDataSource.initialize()
     RealtimeService.iniciar();
 
     const PORT = process.env.PORT || 3000;
-    app.listen(PORT, () => {
+    const servidor = app.listen(PORT, () => {
       console.log(`Servidor corriendo en puerto ${PORT}`);
       console.log(`  En esta PC:  http://localhost:${PORT}`);
       for (const ip of ipsLocales()) {
@@ -57,6 +58,8 @@ AppDataSource.initialize()
         console.log("Aviso: no existe Back/public, la web no se sirve desde acá (correr `npm run front`)");
       }
     });
+    // WebSocket en el mismo puerto (ws://.../api/ws; con ngrok, wss://)
+    WebSocketService.iniciar(servidor);
   })
   .catch((error) => {
     console.error("Error al conectar a la base de datos:", error);

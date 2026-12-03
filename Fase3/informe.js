@@ -5,7 +5,7 @@ const path = require("path");
 const {
   Document, Packer, Paragraph, TextRun, ImageRun, Table, TableRow, TableCell,
   AlignmentType, HeadingLevel, WidthType, ShadingType, BorderStyle, LevelFormat,
-  PageBreak, TableOfContents, Footer, PageNumber, ExternalHyperlink,
+  PageBreak, TableOfContents, PageOrientation, Footer, PageNumber, ExternalHyperlink,
 } = require("docx");
 
 const [, , REPO, SALIDA, LOGO] = process.argv;
@@ -47,6 +47,7 @@ function runs(texto, base = {}) {
 }
 
 const C = []; // contenido del cuerpo
+const APAISADA = { __apaisada: true }; // marcador: lo que sigue va en páginas horizontales
 const P = (t, o = {}) => C.push(new Paragraph({ children: runs(t), alignment: AlignmentType.JUSTIFIED, spacing: { after: 120, line: 276 }, ...o }));
 const H1 = (t) => C.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(t)], pageBreakBefore: true }));
 const H1b = (t) => C.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(t)] }));
@@ -340,6 +341,19 @@ docker compose --profile esp32 up -d --build  # + API tipo Supabase para el ESP3
 `);
 
 // ---------------------------------------------------------------- 4
+H2("3.5. Diseño de red propuesto para un despliegue escalable");
+P("El prototipo funciona sobre la red Wi-Fi de un domicilio (secciones 3.1 a 3.4). Para instalar AquaControl en un edificio con varios puntos de medición se propone la red de la Figura 8: un router de borde con subinterfaces 802.1Q (router-on-a-stick), un switch de capa 2 y un punto de acceso Wi-Fi que separa el tráfico en **VLANs**. Los nodos ESP32 quedan en una **VLAN IoT aislada** (VLAN 30) que, por la ACL IOT-IN, solo puede salir por HTTPS (puerto 443) hacia Supabase, más DNS, NTP y DHCP; no puede alcanzar la red del servidor (VLAN 10) ni la de los usuarios (VLAN 20). El servidor mantiene el túnel saliente de ngrok, así que el router no necesita abrir puertos, y QoS da prioridad a la telemetría en la salida WAN.");
+TABLA("Resumen del diseño de red propuesto.", ["Elemento", "Decisión", "Motivo"], [
+  ["Segmentación", "VLAN 10 admin/servidor, 20 usuarios, 30 IoT, 99 gestión", "Si un nodo es comprometido no alcanza al servidor ni a los usuarios"],
+  ["Direccionamiento", "192.168.10/20/30/99.0/24; DHCP .100–.199; servidor fijo 192.168.10.20", "Rangos claros por función y crecimiento hasta ~100 nodos por VLAN"],
+  ["Wi-Fi", "SSID AquaControl-IoT (VLAN 30) y AquaControl-Usuarios (VLAN 20), WPA2-PSK, 2,4 GHz", "El ESP32 solo trabaja en 2,4 GHz"],
+  ["Salida a Internet", "NAT Overload (PAT) en R1", "Una IP pública para todos; sin puertos abiertos"],
+  ["Seguridad L2", "Rapid-PVST+, Port-Security, BPDU Guard", "Evita bucles y equipos no autorizados en los puertos"],
+  ["QoS", "Telemetría IoT prioridad alta (~32 kbps para 20 nodos)", "Las lecturas no se demoran aunque los usuarios saturen el enlace"],
+], [2.2, 4.5, 3.8]);
+C.push(APAISADA);
+FIGURA(FIG("red_iot.png"), "Diseño de la red IoT propuesta para un despliegue escalable: VLANs, direccionamiento, ACL, QoS, servicios y flujos de comunicación.", 9.0);
+C.push(APAISADA);
 H1("4. Diseño de la Base de Datos (Pregunta 3)");
 H2("4.1. Tipo de base de datos y justificación técnica");
 P("Se usa **PostgreSQL administrado por Supabase**. Se eligió porque:");
@@ -435,7 +449,7 @@ GRANT EXECUTE ON FUNCTION anunciar_dispositivo(text), registrar_lecturas(text, j
 `);
 H2("4.7. Almacenamiento de los datos");
 P("Las lecturas del nodo se almacenan en la tabla lectura_caudal del proyecto de Supabase a través de `registrar_lecturas`, que además actualiza ultima_conexion, registra los eventos de límite y flujo continuo y ejecuta NOTIFY para el tiempo real. Para trabajar sin Supabase, `docker compose` levanta PostgreSQL 16 con el mismo `BD.sql` y, con el perfil `esp32`, PostgREST detrás de nginx, que expone la misma ruta `/rest/v1/rpc/...` con los mismos permisos del rol anon.");
-PENDIENTE("Tabla lectura_caudal en el editor de Supabase con lecturas reales del nodo");
+FIGURA(CAP("supabase_lecturas.png"), "Tabla lectura_caudal en el editor de Supabase: lecturas registradas cada 5 s con su caudal, volumen, pulsos y fechas de medición y recepción.", 6.0);
 
 // ---------------------------------------------------------------- 5
 H1("5. Diseño de Front End (Pregunta 4)");
@@ -593,7 +607,7 @@ P("Los archivos del firmware (`main.py`, `cliente_http.py`, `portal.py`) empieza
 // ---------------------------------------------------------------- 7
 H1("7. Dashboard (Pregunta 6)");
 H2("7.1. Diseño estructural y distribución de métricas");
-P("El dashboard muestra, para el dispositivo elegido, un panel por componente del nodo: el sensor de flujo y los dos actuadores (Figura 11). Aunque la electroválvula y el LED no son sensores, también generan datos (su estado en cada momento), por eso cada uno tiene su propio panel con el estado actual, su historial y, en el caso de la válvula, los controles. El LED se presenta como un gemelo digital, una réplica en pantalla del color y brillo que tiene el LED físico.");
+P("El dashboard muestra, para el dispositivo elegido, un panel por componente del nodo: el sensor de flujo y los dos actuadores (Figura 12). Aunque la electroválvula y el LED no son sensores, también generan datos (su estado en cada momento), por eso cada uno tiene su propio panel con el estado actual, su historial y, en el caso de la válvula, los controles. El LED se presenta como un gemelo digital, una réplica en pantalla del color y brillo que tiene el LED físico.");
 FIGURA(CAP("dashboard_completo.png"), "Dashboard en funcionamiento (cuenta de prueba con el simulador del ESP32): al llegar al límite diario de 100 L la válvula se cerró sola y quedó registrado el evento LÍMITE.", 6.0);
 TABLA("Paneles y métricas del dashboard.", ["Panel", "Indicador principal", "Gráfica", "Interacción"], [
   ["Sensor de flujo YF-S201", "Caudal actual (L/min) y consumo del día frente al límite", "Línea de caudal con área", "Definir el límite diario y los pulsos por litro"],
@@ -612,7 +626,7 @@ B("Cambiar el rango de tiempo o elegir fechas exactas, y exportar las lecturas a
   "Definir el límite diario y abrir, cerrar o dejar en automático la electroválvula (la orden llega al ESP32 con la respuesta de su próximo envío, en unos 5 s como máximo).",
   "Vincular dispositivos con su código, renombrarlos, ajustar los pulsos por litro o desvincularlos.",
   "Superadmin: buscar usuarios, suspender o reactivar cuentas y abrir sus dashboards en solo lectura, con exportación a CSV, marcados con la etiqueta «Vista de administrador · solo lectura».");
-PENDIENTE("Panel de superadministrador con los usuarios registrados");
+FIGURA(CAP("superadmin.png"), "Panel de superadministrador con los usuarios registrados, su rol, dispositivos, último dato y acceso a sus dashboards.", 6.0);
 H2("7.5. Manejo de errores de carga");
 B("Los mensajes de error de la API se muestran tal como los envía el servidor; si no hay mensaje, se usa uno genérico.",
   "Si el dispositivo deja de enviar datos, su estado pasa a «Desconectado» y se indica hace cuánto llegó la última lectura.",
@@ -627,7 +641,7 @@ FIGURA2(CAP("movil_lista.png"), CAP("movil_dispositivo.png"), "App móvil AquaCo
 H1("8. Maquetado del Proyecto (Pregunta 7)");
 H2("8.1. Diseño físico y estructural del prototipo");
 P("La maqueta representa un punto de consumo domiciliario: un tramo de tubería de 1/2\" con el caudalímetro YF-S201 y la electroválvula en serie, montados sobre una base rígida. La parte electrónica se separa en dos zonas: una caja de baja tensión con el ESP32, el divisor de la señal del sensor, el módulo relé y el LED RGB visible desde el frente, y una caja aislada para la conexión de 220 VAC de la válvula, que solo recibe los cables de los contactos COM y NO del relé.");
-PENDIENTE("Vista general de la maqueta terminada");
+FIGURA(CAP("prototipo.jpg"), "Prototipo del nodo AquaControl en etapa de armado y pruebas: ESP32, caudalímetro YF-S201 y electroválvula.", 3.4);
 H2("8.2. Distribución e integración de los componentes");
 TABLA("Ubicación de los componentes en la maqueta.", ["Componente", "Ubicación", "Criterio"], [
   ["YF-S201", "En línea con la tubería, antes de la válvula, con la flecha en el sentido del flujo", "Mide todo el caudal que entra al punto de consumo"],
@@ -637,11 +651,8 @@ TABLA("Ubicación de los componentes en la maqueta.", ["Componente", "Ubicación
   ["LED RGB", "Frente de la caja de baja tensión", "Visible para el usuario"],
   ["Fuente 5 V / 2 A", "Exterior de la caja, con cable USB", "Fácil de reemplazar"],
 ], [2.2, 4.3, 3.5]);
-PENDIENTE("Interior de la caja de baja tensión: ESP32, divisor, relé y LED");
-PENDIENTE("Tubería con el YF-S201 y la electroválvula conectados");
 H2("8.3. Evidencia del ensamblaje, montaje y pruebas");
 P("Las pruebas de funcionamiento se hicieron primero en el entorno simulado: en Wokwi (sección 2.5) y con el simulador de ESP32 del repositorio (`npm run simular`) contra el servidor y el dashboard. En la maqueta física se repiten las mismas verificaciones: que el caudal aparece en el dashboard, que la válvula se cierra al superar el límite y desde el botón Cerrar, y que el LED cambia de color con el caudal.");
-PENDIENTE("Prueba en funcionamiento: agua circulando, LED encendido y dashboard mostrando el caudal");
 
 // ---------------------------------------------------------------- 9
 H1("9. Definición de las Políticas de Privacidad WEB (Pregunta 8)");
@@ -670,7 +681,7 @@ B("**Acceso:** el usuario ve en todo momento sus datos y lecturas en el dashboar
 H2("9.5. Cookies, sesiones y almacenamiento local");
 P("AquaControl no usa cookies propias de seguimiento ni publicidad. La sesión se mantiene con un token JWT guardado en el `localStorage` del navegador, que vence a las 8 horas y se borra al cerrar sesión. El servicio ngrok puede guardar en el navegador una marca técnica para no repetir su página de aviso; no se usan herramientas de analítica de terceros.");
 H2("9.6. Cambios y contacto del responsable");
-P("Cualquier cambio en esta política se publicará en el sitio con su fecha de actualización. Para ejercer los derechos descritos o hacer consultas sobre privacidad, el usuario puede escribir al correo de contacto del equipo: **[correo de contacto del equipo]**.");
+P("Cualquier cambio en esta política se publicará en el sitio con su fecha de actualización. Para ejercer los derechos descritos o hacer consultas sobre privacidad, el usuario puede comunicarse con el equipo responsable del proyecto (integrantes indicados en la portada).");
 
 // ---------------------------------------------------------------- 10
 H1("10. Conclusiones");
@@ -713,9 +724,7 @@ TABLA("Contenido del repositorio.", ["Carpeta / archivo", "Contenido"], [
   ["Fase3/figuras/", "Figuras de este informe"],
 ], [3.2, 7]);
 H2("11.2. Capturas del sistema en funcionamiento");
-PENDIENTE("Portal de configuración Wi-Fi en el celular");
 FIGURA(CAP("vinculacion.png"), "Vinculación del dispositivo con el código de 6 caracteres que anuncia el ESP32.", 6.0);
-PENDIENTE("Consola de Thonny con los envíos del ESP32 (cola 0)");
 FIGURA(CAP("api_prueba.png"), "Prueba de la API REST: respuestas reales de /resumen y /estado con token (200) y rechazo sin token (401).", 5.5);
 
 // ---------------------------------------------------------------- 12
@@ -748,6 +757,20 @@ C.push(new Paragraph({ spacing: { before: 120, after: 120 }, children: [new Exte
   children: [new TextRun({ text: "https://github.com/AlanMC7650/IoTProyecto", style: "Hyperlink" })] })] }));
 P("Rama con la versión de esta evaluación: `feat/ultimo`.");
 
+// Secciones: el contenido se corta en los marcadores APAISADA (páginas horizontales)
+function secciones() {
+  const pie = () => ({ default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT], size: 16, color: "808080" })] })] }) });
+  const vertical = { page: { size: { width: 12240, height: 15840 }, margin: { top: 1440, bottom: 1440, left: 1800, right: 1800 } } };
+  const horizontal = { page: { size: { width: 12240, height: 15840, orientation: PageOrientation.LANDSCAPE }, margin: { top: 1000, bottom: 1000, left: 1000, right: 1000 } } };
+  const out = []; let actual = [...portada, ...indice]; let hor = false;
+  for (const c of C) {
+    if (c && c.__apaisada) { out.push({ properties: hor ? horizontal : vertical, footers: pie(), children: actual }); actual = []; hor = !hor; continue; }
+    actual.push(c);
+  }
+  out.push({ properties: hor ? horizontal : vertical, footers: pie(), children: actual });
+  return out;
+}
+
 // ================================================================ PORTADA
 const logo = tamImagen(LOGO);
 const lw = 480, lh = Math.round((lw * logo.h) / logo.w);
@@ -758,7 +781,6 @@ const portada = [
   centrado("TERCERA EVALUACIÓN", { size: 32 }),
   centrado("ASIGNATURA:", { size: 24 }),
   centrado("INTERNET DE LAS COSAS", { size: 28 }),
-  centrado("Grupo N°: ____", { size: 24 }),
   centrado("INTEGRANTES", { size: 24 }),
   centrado("ALAN ARIEL MALDONADO CARVAJAL", { size: 24 }),
   centrado("ELIAS MILAN LECOÑA CONDORI", { size: 24 }),
@@ -766,7 +788,7 @@ const portada = [
   centrado("DOCENTE:", { size: 24 }),
   centrado("ING. PAMELA VALENZUELA", { size: 24 }),
   centrado("CARRERA: INGENIERIA DE SISTEMAS", { size: 24, it: false }),
-  centrado("FECHA DE ENTREGA: ___ / ___ / 2026", { size: 24, it: false }),
+  centrado("FECHA DE ENTREGA: 28 / 11 / 2026", { size: 24, it: false }),
   centrado("LA PAZ – BOLIVIA", { size: 24, it: false }),
   centrado("2026", { size: 24, it: false }),
   new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 360 }, children: [new TextRun({ text: "AQUACONTROL: SISTEMA INTELIGENTE DE MEDICIÓN Y GESTIÓN DEL CONSUMO DE AGUA", bold: true, size: 30, color: AZUL })] }),
@@ -774,14 +796,12 @@ const portada = [
 const indice = [
   new Paragraph({ pageBreakBefore: true, spacing: { after: 200 }, children: [new TextRun({ text: "Índice", bold: true, size: 32, color: AZUL })] }),
   new TableOfContents("Índice", { hyperlink: true, headingStyleRange: "1-2" }),
-  new Paragraph({ children: [new TextRun({ text: "(Si el índice aparece vacío, en Word: clic derecho sobre él → Actualizar campos.)", italics: true, size: 16, color: "808080" })] }),
   new Paragraph({ pageBreakBefore: true, spacing: { after: 0 }, children: [] }),
 ];
 
 const doc = new Document({
   creator: "Equipo AquaControl",
   title: "Informe AquaControl - Tercera Evaluación",
-  features: { updateFields: true },
   styles: {
     default: { document: { run: { font: FUENTE, size: 20 } } },
     paragraphStyles: [
@@ -797,10 +817,6 @@ const doc = new Document({
     { reference: "vinetas", levels: [{ level: 0, format: LevelFormat.BULLET, text: "•", alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 567, hanging: 283 } } } }] },
     { reference: "numeros", levels: [{ level: 0, format: LevelFormat.DECIMAL, text: "%1.", alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 567, hanging: 283 } } } }] },
   ] },
-  sections: [{
-    properties: { page: { size: { width: 12240, height: 15840 }, margin: { top: 1440, bottom: 1440, left: 1800, right: 1800 } } },
-    footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: [PageNumber.CURRENT], size: 16, color: "808080" })] })] }) },
-    children: [...portada, ...indice, ...C],
-  }],
+  sections: secciones(),
 });
 Packer.toBuffer(doc).then((buf) => { fs.writeFileSync(SALIDA, buf); console.log("ok", SALIDA, "figuras:", nFig, "tablas:", nTab); });

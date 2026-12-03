@@ -1,0 +1,118 @@
+/* =====================================================================
+   Dashboard estilo Power BI (se carga después de index.css)
+   ===================================================================== */
+:root {
+  --navy: #16324F;
+  --navy-2: #1F4268;
+  --accent: #F4A261;
+}
+
+/* Barra lateral oscura, como un reporte de Power BI */
+.sidebar { background: linear-gradient(180deg, var(--navy) 0%, #0F2539 100%); border-right: 0; color: #fff; }
+.sidebar-brand strong { color: #fff; }
+.sidebar-brand small, .sidebar-section { color: rgba(255,255,255,.55); }
+.sidebar-logo { background: var(--accent); color: var(--navy); }
+.sidebar-nav button { color: rgba(255,255,255,.78); }
+.sidebar-nav button:hover, .sidebar-nav button.activa { background: rgba(255,255,255,.1); color: #fff; }
+.sidebar-nav button.activa { box-shadow: inset 3px 0 0 var(--accent); }
+.sidebar-admin { background: rgba(255,255,255,.08); color: #fff; }
+.sidebar-admin:hover { background: rgba(255,255,255,.14); }
+.sidebar-footer { border-top-color: rgba(255,255,255,.12); }
+.sidebar-user strong { color: #fff; }
+.sidebar-user small { color: rgba(255,255,255,.55); }
+.avatar { background: var(--accent); color: var(--navy); }
+.sidebar-logout { background: transparent; border-color: rgba(255,255,255,.2); color: rgba(255,255,255,.8); }
+.sidebar-logout:hover { border-color: var(--accent); color: var(--accent); }
+.dashboard-kicker { color: var(--accent); }
+
+/* Chips de estado del encabezado */
+.serie-descripcion { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-estado { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--text-secondary); background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 4px 10px; }
+.chip-estado.ok { color: #1E7B45; background: #EAF8F0; border-color: #CDEEDB; }
+
+.banner-alerta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(198,40,40,.15); border-radius: 10px; padding: 10px 14px; font-size: 13px; margin: 0 0 15px; }
+.banner-alerta button { margin-left: auto; border: 0; border-radius: 7px; background: var(--danger); color: #fff; padding: 6px 12px; font-size: 12px; font-weight: 700; }
+
+/* Fila de KPIs */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 13px; margin-bottom: 15px; }
+.kpi { container-type: inline-size; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.kpi > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.kpi h3 { margin: 0; font-size: 11px; font-weight: 700; color: var(--text-muted); }
+.kpi-icono { font-size: 14px; color: var(--accent); }
+.kpi-valor { margin: 2px 0 0; font-size: 28px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.kpi-valor small { font-size: 12px; font-weight: 600; color: var(--text-muted); letter-spacing: 0; }
+.kpi > footer { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); min-height: 15px; }
+.kpi-destacada { background: linear-gradient(135deg, var(--navy) 0%, var(--navy-2) 100%); border-color: var(--navy); color: #fff; }
+.kpi-destacada h3, .kpi-destacada .kpi-valor small, .kpi-destacada > footer { color: rgba(255,255,255,.7); }
+.kpi-valvula.abierta { color: #2CA02C; }
+.kpi-valvula.cerrada { color: #E63946; }
+.tendencia { font-weight: 800; border-radius: 5px; padding: 1px 6px; }
+.tendencia.sube { color: #B23A48; background: #FCE8EA; }
+.tendencia.baja { color: #1E7B45; background: #EAF8F0; }
+@container (max-width: 190px) {
+  .kpi-valor { font-size: 23px; }
+}
+
+/* Rejilla de tarjetas (3 columnas; las anchas ocupan 2) */
+.bi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; margin-bottom: 17px; }
+.bi-card {
+  background: #fff; border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow);
+  padding: 16px 18px 12px; min-width: 0; display: flex; flex-direction: column; gap: 8px;
+  /* Las tarjetas se actualizan cada segundo: la contención evita recalcular el layout de toda la página */
+  contain: layout style paint;
+}
+.bi-ancha { grid-column: span 2; }
+.bi-completa { grid-column: 1 / -1; }
+.bi-card > header h3, .bi-card-header h3 { font-size: 14px; margin: 0 0 2px; display: flex; align-items: center; gap: 8px; }
+.bi-card > header p, .bi-card-header p { color: var(--text-muted); font-size: 11.5px; margin: 0; }
+.bi-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.etiqueta-sensor { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .07em; color: var(--primary-dark); background: var(--cyan-soft); border-radius: 5px; padding: 2px 6px; }
+.texto-destacado { color: var(--accent); }
+.bi-pie { display: flex; flex-wrap: wrap; gap: 6px 18px; border-top: 1px solid var(--border); padding-top: 9px; font-size: 11.5px; color: var(--text-muted); }
+.bi-pie b { color: var(--text-primary); }
+.panel-grafica.mini { min-height: 0; }
+.bi-card .rango-form { margin-bottom: 0; }
+
+/* Control segmentado (rango) */
+.segmentado { display: flex; flex-wrap: wrap; gap: 4px; background: #F1F4F6; border-radius: 9px; padding: 3px; }
+.segmentado button { border: 0; background: transparent; color: var(--text-secondary); border-radius: 7px; padding: 5px 10px; font-size: 11px; font-weight: 700; }
+.segmentado button:hover { color: var(--navy); }
+.segmentado button.activa { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(16,40,64,.15); }
+.segmentado .btn-exportar { color: var(--primary-dark); }
+.segmentado button:disabled { opacity: .5; cursor: default; }
+
+/* Dona */
+.dona { position: relative; }
+.dona-centro { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+.dona-centro strong { font-size: 30px; letter-spacing: -.03em; color: var(--text-primary); }
+.dona-centro small { font-size: 11px; color: var(--text-muted); }
+.dona-vacia { height: 190px; width: 190px; margin: 0 auto; display: grid; place-content: center; text-align: center; gap: 4px; border: 2px dashed var(--border); border-radius: 50%; }
+.dona-vacia strong { font-size: 16px; }
+.dona-vacia small { font-size: 11px; color: var(--text-muted); max-width: 130px; }
+.leyenda-bi { margin: 0; display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
+.leyenda-bi div { display: flex; justify-content: space-between; border-bottom: 1px dashed var(--border); padding-bottom: 4px; }
+.leyenda-bi dt { color: var(--text-secondary); display: flex; align-items: center; gap: 7px; }
+.leyenda-bi dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.leyenda-bi i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.btn-pildora { align-self: flex-start; border: 0; border-radius: 999px; background: var(--accent); color: var(--navy); padding: 7px 14px; font-size: 12px; font-weight: 800; }
+.btn-pildora:hover { filter: brightness(.95); }
+
+/* Válvula y LED dentro de las tarjetas */
+.valvula-estado { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.valvula-estado .panel-detalle { margin: 0; font-size: 12px; color: var(--text-secondary); }
+.pastilla { transition: background-color .3s ease, color .3s ease; }
+.pastilla.transicion { background: #FFF3E0; color: #B26A00; animation: latido 1s ease-in-out infinite; }
+@keyframes latido { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) {
+  .pastilla.transicion, .led-virtual.parpadea, .led-virtual.fuga { animation: none; }
+}
+.led-fila { display: flex; align-items: center; gap: 16px; min-height: 92px; }
+
+@media (max-width: 1150px) {
+  .bi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; }
+  .bi-ancha { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  .bi-grid { grid-template-columns: 1fr; }
+  .bi-card-header { flex-direction: column; }
+}

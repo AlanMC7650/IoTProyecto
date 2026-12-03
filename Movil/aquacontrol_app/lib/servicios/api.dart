@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../modelos.dart';
-import 'cliente_http.dart';
 import 'sesion.dart';
 
 class ApiException implements Exception {
@@ -21,7 +20,7 @@ class Api {
   Api._();
   static final Api instancia = Api._();
 
-  final http.Client _http = crearClienteHttp();
+  final http.Client _http = http.Client();
   final Sesion _sesion = Sesion.instancia;
   static const _espera = Duration(seconds: 20);
 

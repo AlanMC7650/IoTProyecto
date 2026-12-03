@@ -27,8 +27,8 @@ docker compose --profile esp32 up -d --build
 En `ESP32/config.py` poner `SUPABASE_URL = "http://<IP-de-la-PC>:8000"` (la clave
 `SUPABASE_ANON_KEY` puede ser cualquier texto: en local no se valida). Para el
 simulador, en `Back/.env`: `SUPABASE_URL=http://localhost:8000` y `SUPABASE_ANON_KEY=local`.
-Igual que en Supabase, el rol `anon` solo puede ejecutar `anunciar_dispositivo`
-y `registrar_lecturas`; no lee ninguna tabla.
+Igual que en Supabase, el rol `anon` solo puede ejecutar `anunciar_dispositivo`,
+`registrar_lecturas` y `pulso_dispositivo`; no lee ninguna tabla.
 
 ## Comandos útiles
 

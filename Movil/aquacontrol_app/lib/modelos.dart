@@ -131,7 +131,41 @@ class Evento {
       );
 }
 
-// Mensaje del canal de tiempo real (/api/stream)
+// Estado instantáneo que el ESP32 manda cada ~1 s (no se guarda en la base)
+class EstadoVivo {
+  final DateTime fecha;
+  final double caudal;
+  final double volumen;
+  final int? nivelAgua;
+  final bool fuga;
+  final bool? valvulaAbierta;
+  final String? ledEstado;
+  final int? ledBrillo;
+
+  EstadoVivo({
+    required this.fecha,
+    required this.caudal,
+    required this.volumen,
+    required this.nivelAgua,
+    required this.fuga,
+    required this.valvulaAbierta,
+    required this.ledEstado,
+    required this.ledBrillo,
+  });
+
+  factory EstadoVivo.desdeJson(Map<String, dynamic> j) => EstadoVivo(
+        fecha: DateTime.parse(j['fecha'] as String),
+        caudal: aDouble(j['caudal_lmin']) ?? 0,
+        volumen: aDouble(j['volumen_l']) ?? 0,
+        nivelAgua: aDouble(j['nivel_agua'])?.round(),
+        fuga: (j['fuga'] ?? false) as bool,
+        valvulaAbierta: j['valvula_abierta'] as bool?,
+        ledEstado: j['led_estado'] as String?,
+        ledBrillo: aDouble(j['led_brillo'])?.round(),
+      );
+}
+
+// Mensaje "lectura" del canal de tiempo real (/api/ws)
 class MensajeTiempoReal {
   final Lectura lectura;
   final EstadoDispositivo estado;

@@ -1,8 +1,9 @@
 // Simula un ESP32 de AquaControl para probar sin hardware. Hace lo mismo que
 // ESP32/main.py: se anuncia en Supabase con su MAC, muestra el código para
 // vincularlo desde el dashboard y, una vez vinculado, arma cada 5 s una
-// lectura con el caudal, el sensor de agua, la válvula y el LED y la envía
-// (si un envío falla, queda en la cola para el siguiente).
+// lectura con el caudal, el sensor de agua, la válvula y el LED y la guarda
+// (si un envío falla, queda en la cola para el siguiente). En los segundos
+// intermedios manda un pulso (pulso_dispositivo) con el estado instantáneo.
 //
 // Uso:
 //   npm run simular                    (MAC fija de prueba)
@@ -29,7 +30,7 @@ const ANON = process.env.SUPABASE_ANON_KEY;
 const FACTOR_K = 7.5;
 const PULSOS_POR_LITRO = 450;
 const INTERVALO_LECTURA_S = 5;   // como ESP32/main.py: una lectura cada 5 s
-const INTERVALO_ENVIO_S = 5;     // que se envía apenas se arma
+const INTERVALO_ENVIO_S = 1;     // cada segundo: la cola si hay algo, si no un pulso
 const MAX_COLA = 120;
 const MAX_LOTE = 20;
 const UMBRAL_FUGA = 1500;
@@ -74,6 +75,7 @@ let valvulaAbierta = false;
 let fugaLocal = false;
 let pulsosIntervalo = 0;
 let nivel = 0;
+let caudalActual = 0;
 
 // Caudal en L/min: una canilla que se abre y se cierra, con algo de ruido
 function caudalDeseado(t: number): number {
@@ -122,7 +124,23 @@ async function enviar() {
       }
       return;
     }
-    if (cola.length === 0) return;
+    if (cola.length === 0) {
+      // Pulso: estado instantáneo, sin guardar fila; la respuesta trae la orden de la válvula
+      const r = await rpc("pulso_dispositivo", {
+        p_token: token,
+        p_vivo: {
+          caudal_lmin: Number(caudalActual.toFixed(3)),
+          volumen_l: Number((totalPulsos / PULSOS_POR_LITRO).toFixed(3)),
+          nivel_agua: nivel,
+          fuga: fugaLocal,
+          valvula_abierta: valvulaAbierta,
+          ...led(caudalActual),
+        },
+      });
+      if (!r.ok) return console.log(`Pulso rechazado (${r.status}): ${r.datos?.message ?? ""}`);
+      aplicarEstado(r.datos);
+      return;
+    }
 
     // Toda la cola en un solo envío, como el ESP32: cada lectura dice hace cuánto se midió
     const lote = cola.slice(0, MAX_LOTE);
@@ -145,9 +163,7 @@ async function enviar() {
     cola.splice(0, lote.length);   // solo se borra lo que Supabase confirmó
 
     const estado = r.datos;
-    // La fuga local se libera cuando el usuario la confirma en el dashboard y el piso está seco
-    if (fugaLocal && estado.fugas_pendientes === 0 && nivel < UMBRAL_FUGA) fugaLocal = false;
-    valvulaAbierta = !fugaLocal && estado.valvula === "abrir";
+    aplicarEstado(estado);
     const ultima = lote[lote.length - 1].datos;
     console.log(
       `Envío OK · ${lote.length} lecturas · ${ultima.caudal_lmin} L/min · agua ${ultima.nivel_agua} · LED ${ultima.led_estado} ${ultima.led_brillo}% · ` +
@@ -160,11 +176,21 @@ async function enviar() {
   }
 }
 
+// La respuesta de Supabase (lectura o pulso) trae la orden de la válvula
+function aplicarEstado(estado: { valvula: string; fugas_pendientes: number }) {
+  // La fuga local se libera cuando el usuario la confirma en el dashboard y el piso está seco
+  if (fugaLocal && estado.fugas_pendientes === 0 && nivel < UMBRAL_FUGA) fugaLocal = false;
+  const abrir = !fugaLocal && estado.valvula === "abrir";
+  if (abrir !== valvulaAbierta) console.log(`Orden aplicada: válvula ${abrir ? "ABIERTA" : "CERRADA"}`);
+  valvulaAbierta = abrir;
+}
+
 function ciclo() {
   segundos++;
   // Con la válvula cerrada no pasa agua
   const pulsos = valvulaAbierta ? Math.round(caudalDeseado(segundos) * FACTOR_K) : 0;
   pulsosIntervalo += pulsos;
+  caudalActual = pulsos / FACTOR_K;
   totalPulsos += pulsos;
   nivel = nivelAgua(segundos);
   if (nivel >= UMBRAL_FUGA && !fugaLocal) {

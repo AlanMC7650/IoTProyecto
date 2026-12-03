@@ -6,8 +6,8 @@ const String servidorPorDefecto = String.fromEnvironment(
   defaultValue: 'https://undercook-overdrawn-exclusive.ngrok-free.dev',
 );
 
-// Igual que el dashboard web: en línea si la última lectura tiene menos de 30 s
-const Duration tiempoEnLinea = Duration(seconds: 30);
+// En línea si lo último que llegó (pulso o lectura) tiene menos de 15 s
+const Duration tiempoEnLinea = Duration(seconds: 15);
 
 // Rango que muestra la gráfica de caudal
 const Duration rangoGrafica = Duration(minutes: 10);

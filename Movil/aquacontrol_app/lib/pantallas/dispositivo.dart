@@ -24,8 +24,8 @@ const _textoEvento = {
 };
 
 // Un dispositivo en tiempo real: caudal, electroválvula y LED, igual que el
-// dashboard web. Los datos iniciales se piden a la API y después cada lectura
-// llega sola por el canal de tiempo real (SSE).
+// dashboard web. Los datos iniciales se piden a la API y después todo llega
+// solo por el WebSocket: el estado en vivo cada ~1 s y las lecturas cada 5 s.
 class DispositivoPantalla extends StatefulWidget {
   final Dispositivo dispositivo;
   const DispositivoPantalla({super.key, required this.dispositivo});
@@ -40,6 +40,10 @@ class _DispositivoPantallaState extends State<DispositivoPantalla> {
 
   List<Lectura> _lecturas = [];
   Lectura? _ultima;
+  EstadoVivo? _vivo;
+  // Orden enviada que el ESP32 todavía no confirmó: true abrir, false cerrar
+  bool? _ordenAbrir;
+  DateTime? _ordenDesde;
   EstadoDispositivo? _estado;
   List<Evento> _eventos = [];
   bool _cargando = true;
@@ -59,6 +63,21 @@ class _DispositivoPantallaState extends State<DispositivoPantalla> {
     _tiempoReal = TiempoReal(
       idDispositivo: _id,
       alRecibir: _alRecibir,
+      alVivo: (vivo, estado) {
+        if (!mounted) return;
+        setState(() {
+          _vivo = vivo;
+          _estado = estado;
+          if (_ordenAbrir != null && vivo.valvulaAbierta == _ordenAbrir) _ordenAbrir = null;
+        });
+      },
+      alEstado: (estado) {
+        if (!mounted) return;
+        setState(() => _estado = estado);
+        _api.eventos(_id).then((e) {
+          if (mounted) setState(() => _eventos = e);
+        }).catchError((_) {});
+      },
       alConectar: () {
         if (!mounted) return;
         setState(() => _conectado = true);
@@ -72,7 +91,12 @@ class _DispositivoPantallaState extends State<DispositivoPantalla> {
     );
     // Reloj para pasar a "Desconectado" si dejan de llegar lecturas
     _reloj = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _ahora = DateTime.now());
+      if (!mounted) return;
+      setState(() {
+        _ahora = DateTime.now();
+        // Si el ESP32 no confirma en 12 s, se deja de mostrar "Abriendo…"
+        if (_ordenDesde != null && _ahora.difference(_ordenDesde!) > const Duration(seconds: 12)) _ordenAbrir = null;
+      });
     });
   }
 
@@ -145,15 +169,20 @@ class _DispositivoPantallaState extends State<DispositivoPantalla> {
     }
   }
 
+  // La orden va por el WebSocket (si está conectado) o por la API REST
   Future<void> _cambiarValvula(String modo) => _accion(() async {
-        final estado = await _api.cambiarValvula(_id, modo);
-        final eventos = await _api.eventos(_id);
+        final tr = _tiempoReal;
+        final estado = tr != null && tr.conectado ? await tr.valvula(modo) : await _api.cambiarValvula(_id, modo);
+        final abrir = estado.valvula == 'abrir';
         if (mounted) {
           setState(() {
             _estado = estado;
-            _eventos = eventos;
+            _ordenAbrir = _valvulaAbierta == abrir ? null : abrir;
+            _ordenDesde = DateTime.now();
           });
         }
+        final eventos = await _api.eventos(_id);
+        if (mounted) setState(() => _eventos = eventos);
       });
 
   Future<void> _confirmarFuga() => _accion(() async {
@@ -202,7 +231,14 @@ class _DispositivoPantallaState extends State<DispositivoPantalla> {
     });
   }
 
-  bool get _enVivo => _ultima != null && _ahora.difference(_ultima!.fecha) < tiempoEnLinea;
+  // Lo más reciente entre el pulso en vivo y la última lectura guardada
+  bool get _vivoMasNuevo => _vivo != null && (_ultima == null || !_vivo!.fecha.isBefore(_ultima!.fecha));
+  DateTime? get _ultimaFecha => _vivoMasNuevo ? _vivo!.fecha : _ultima?.fecha;
+  bool get _enVivo => _ultimaFecha != null && _ahora.difference(_ultimaFecha!) < tiempoEnLinea;
+  double get _caudal => _vivoMasNuevo ? _vivo!.caudal : (_ultima?.caudal ?? 0);
+  bool? get _valvulaAbierta => _vivoMasNuevo ? _vivo!.valvulaAbierta : _ultima?.valvulaAbierta;
+  String get _ledEstado => (_vivoMasNuevo ? _vivo!.ledEstado : _ultima?.ledEstado) ?? 'apagado';
+  int get _ledBrillo => (_vivoMasNuevo ? _vivo!.ledBrillo : _ultima?.ledBrillo) ?? 0;
 
   @override
   Widget build(BuildContext context) {
@@ -215,9 +251,11 @@ class _DispositivoPantallaState extends State<DispositivoPantalla> {
             : ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  _encabezado(),
+                  _hero(),
                   const SizedBox(height: 12),
                   if (_error != null) ...[MensajeError(_error!), const SizedBox(height: 12)],
+                  _kpis(),
+                  const SizedBox(height: 14),
                   _panelFlujo(),
                   _panelValvula(),
                   _panelLed(),
@@ -228,24 +266,143 @@ class _DispositivoPantallaState extends State<DispositivoPantalla> {
     );
   }
 
-  Widget _encabezado() {
-    final texto = _enVivo
-        ? 'En línea'
+  // Tarjeta principal: caudal en vivo sobre fondo azul oscuro (como el dashboard web)
+  Widget _hero() {
+    final estadoTexto = _enVivo
+        ? 'ESP32 en línea'
         : _ultima == null
             ? 'Todavía no envió datos'
-            : 'Desconectado · última lectura ${haceCuanto(_ultima!.fecha)}';
+            : 'Desconectado · ${haceCuanto(_ultima!.fecha)}';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+            colors: [colorNavy, Color(0xFF1F4268)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [BoxShadow(color: colorNavy.withValues(alpha: 0.25), blurRadius: 16, offset: const Offset(0, 6))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          _chip(estadoTexto, _enVivo ? colorOk : colorTextoSuave, Icons.circle),
+          _chip(_conectado ? 'WebSocket' : 'Reconectando…', _conectado ? colorAcento : colorTextoSuave,
+              _conectado ? Icons.bolt : Icons.sync),
+        ]),
+        const SizedBox(height: 14),
+        const Text('Caudal ahora', style: TextStyle(color: Colors.white70, fontSize: 13)),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: Text(
+              _enVivo ? _caudal.toStringAsFixed(1) : '—',
+              key: ValueKey(_enVivo ? _caudal.toStringAsFixed(1) : '-'),
+              style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w800, color: Colors.white, height: 1.1),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(bottom: 9, left: 6),
+            child: Text('L/min', style: TextStyle(color: Colors.white70, fontSize: 15)),
+          ),
+          const Spacer(),
+          Icon(Icons.water_drop,
+              size: 40, color: Colors.white.withValues(alpha: _enVivo && _caudal > 0.1 ? 0.9 : 0.25)),
+        ]),
+        const SizedBox(height: 4),
+        Text(
+          !_enVivo
+              ? 'Sin conexión con el dispositivo'
+              : _caudal < 0.1
+                  ? 'No está pasando agua'
+                  : _caudal > 8
+                      ? 'Caudal alto'
+                      : 'Pasando agua · se actualiza cada segundo',
+          style: const TextStyle(color: Colors.white70, fontSize: 12),
+        ),
+      ]),
+    );
+  }
+
+  Widget _chip(String texto, Color color, IconData icono) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icono, size: 11, color: color),
+          const SizedBox(width: 5),
+          Text(texto, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+        ]),
+      );
+
+  // Fila de indicadores: consumo de hoy (anillo con % del límite) y válvula
+  Widget _kpis() {
+    final consumo = _estado?.consumoHoyL ?? 0;
+    final limite = _estado?.limiteDiarioL;
+    final avance = limite == null ? 0.0 : (consumo / limite).clamp(0.0, 1.0);
+    final colorAvance = avance >= 1
+        ? colorPeligro
+        : avance >= 0.8
+            ? colorAcento
+            : colorPrimario;
+    final abierta = _valvulaAbierta;
     return Row(children: [
-      Icon(Icons.circle, size: 11, color: _enVivo ? colorOk : colorTextoSuave),
-      const SizedBox(width: 6),
-      Expanded(child: Text(texto)),
-      Icon(_conectado ? Icons.bolt : Icons.sync, size: 16, color: _conectado ? colorPrimario : colorTextoSuave),
-      const SizedBox(width: 4),
-      Text(_conectado ? 'Tiempo real' : 'Reconectando…',
-          style: TextStyle(fontSize: 12, color: _conectado ? colorPrimario : colorTextoSuave)),
+      Expanded(
+        child: _kpi(
+          titulo: 'Consumo de hoy',
+          valor: '${consumo.toStringAsFixed(1)} L',
+          detalle: limite == null ? 'sin límite diario' : 'de ${limite.toStringAsFixed(0)} L',
+          adorno: SizedBox(
+            width: 44,
+            height: 44,
+            child: Stack(alignment: Alignment.center, children: [
+              CircularProgressIndicator(
+                value: limite == null ? 0 : avance,
+                strokeWidth: 5,
+                color: colorAvance,
+                backgroundColor: const Color(0xFFE5E9F0),
+              ),
+              Text(limite == null ? '—' : '${(avance * 100).round()}%',
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: _kpi(
+          titulo: 'Válvula',
+          valor: !_enVivo || abierta == null ? '—' : (abierta ? 'Abierta' : 'Cerrada'),
+          colorValor: !_enVivo || abierta == null ? null : (abierta ? colorOk : colorPeligro),
+          detalle: _estado?.modo == 'auto' ? 'modo automático' : 'control manual',
+          adorno: Icon(Icons.power_settings_new,
+              size: 30,
+              color: !_enVivo || abierta == null ? colorTextoSuave : (abierta ? colorOk : colorPeligro)),
+        ),
+      ),
     ]);
   }
 
-  Widget _tarjeta({required String titulo, String? etiqueta, required List<Widget> hijos}) {
+  Widget _kpi(
+      {required String titulo, required String valor, required String detalle, Color? colorValor, Widget? adorno}) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE7ECEB)),
+      ),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(titulo, style: const TextStyle(fontSize: 11, color: colorTextoSuave, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 4),
+            Text(valor, style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: colorValor)),
+            Text(detalle, style: const TextStyle(fontSize: 10.5, color: colorTextoSuave)),
+          ]),
+        ),
+        ?adorno,
+      ]),
+    );
+  }
+
+  Widget _tarjeta({required String titulo, String? etiqueta, Color colorEtiqueta = colorValvula, required List<Widget> hijos}) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -257,9 +414,9 @@ class _DispositivoPantallaState extends State<DispositivoPantalla> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                    color: colorValvula.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(5)),
+                    color: colorEtiqueta.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(5)),
                 child: Text(etiqueta,
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: colorValvula)),
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: colorEtiqueta)),
               ),
             ],
           ]),
@@ -275,16 +432,7 @@ class _DispositivoPantallaState extends State<DispositivoPantalla> {
     final consumo = _estado?.consumoHoyL ?? 0;
     final limite = _estado?.limiteDiarioL;
     final avance = limite == null ? null : (consumo / limite).clamp(0.0, 1.0);
-    return _tarjeta(titulo: 'Sensor de flujo YF-S201', hijos: [
-      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Text(_enVivo ? _ultima!.caudal.toStringAsFixed(1) : '—',
-            style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800, color: colorPrimario)),
-        const Padding(
-          padding: EdgeInsets.only(bottom: 8, left: 6),
-          child: Text('L/min', style: TextStyle(color: colorTextoSuave)),
-        ),
-      ]),
-      const SizedBox(height: 6),
+    return _tarjeta(titulo: 'Caudal · últimos 10 min', etiqueta: 'YF-S201', colorEtiqueta: colorPrimario, hijos: [
       Text(limite == null
           ? 'Hoy: ${consumo.toStringAsFixed(1)} L · sin límite diario'
           : 'Hoy: ${consumo.toStringAsFixed(1)} L de ${limite.toStringAsFixed(0)} L'),
@@ -315,15 +463,13 @@ class _DispositivoPantallaState extends State<DispositivoPantalla> {
   Widget _panelValvula() {
     final estado = _estado;
     // Lo que reportó el ESP32; si no está en línea, lo que debería hacer
-    final bool? abierta = _enVivo && _ultima!.valvulaAbierta != null
-        ? _ultima!.valvulaAbierta
+    final bool? abierta = _enVivo && _valvulaAbierta != null
+        ? _valvulaAbierta
         : estado == null
             ? null
             : estado.valvula == 'abrir';
-    final esperandoEsp32 = _enVivo &&
-        estado != null &&
-        abierta != null &&
-        ((estado.valvula == 'cerrar' && abierta) || (estado.valvula == 'abrir' && !abierta && !_ultima!.fuga));
+    // Orden enviada y todavía no aplicada: "ABRIENDO…" / "CERRANDO…"
+    final transicion = _enVivo && abierta != null && _ordenAbrir != null && abierta != _ordenAbrir;
     final motivo = estado?.motivo != null
         ? _textoMotivo[estado!.motivo]!
         : estado?.modo == 'abierta'
@@ -333,16 +479,25 @@ class _DispositivoPantallaState extends State<DispositivoPantalla> {
 
     return _tarjeta(titulo: 'Electroválvula', etiqueta: 'ACTUADOR', hijos: [
       Row(children: [
-        Container(
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 300),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
           decoration: BoxDecoration(
-            color: abierta == null ? const Color(0xFFE5E9F0) : (abierta ? colorOk : colorPeligro),
+            color: abierta == null
+                ? const Color(0xFFE5E9F0)
+                : transicion
+                    ? const Color(0xFFFFF3E0)
+                    : (abierta ? colorOk : colorPeligro),
             borderRadius: BorderRadius.circular(30),
           ),
           child: Text(
-            abierta == null ? 'SIN DATOS' : (abierta ? 'ABIERTA' : 'CERRADA'),
+            abierta == null
+                ? 'SIN DATOS'
+                : transicion
+                    ? (_ordenAbrir! ? 'ABRIENDO…' : 'CERRANDO…')
+                    : (abierta ? 'ABIERTA' : 'CERRADA'),
             style: TextStyle(
-                color: abierta == null ? colorTextoSuave : Colors.white,
+                color: abierta == null ? colorTextoSuave : (transicion ? const Color(0xFFB26A00) : Colors.white),
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1),
           ),
@@ -350,10 +505,10 @@ class _DispositivoPantallaState extends State<DispositivoPantalla> {
         const SizedBox(width: 12),
         Expanded(child: Text(motivo, style: const TextStyle(color: colorTextoSuave))),
       ]),
-      if (esperandoEsp32) ...[
+      if (transicion) ...[
         const SizedBox(height: 8),
-        Text('Orden enviada: ${estado.valvula}. El ESP32 la aplica en su próximo envío.',
-            style: const TextStyle(fontSize: 12, color: colorValvula)),
+        const Text('Orden enviada por WebSocket · el ESP32 la aplica en ~1 s',
+            style: TextStyle(fontSize: 12, color: colorValvula)),
       ],
       if (fugasPendientes > 0) ...[
         const SizedBox(height: 10),
@@ -392,8 +547,8 @@ class _DispositivoPantallaState extends State<DispositivoPantalla> {
 
   // --- LED RGB (gemelo digital) ---
   Widget _panelLed() {
-    final estadoLed = _enVivo ? (_ultima!.ledEstado ?? 'apagado') : 'apagado';
-    final brillo = _enVivo ? (_ultima!.ledBrillo ?? 0) : 0;
+    final estadoLed = _enVivo ? _ledEstado : 'apagado';
+    final brillo = _enVivo ? _ledBrillo : 0;
     final color = coloresLed[estadoLed] ?? coloresLed['apagado']!;
     final intensidad = estadoLed == 'apagado' ? 0.0 : (brillo.clamp(20, 100) / 100);
     return _tarjeta(titulo: 'LED RGB', etiqueta: 'ACTUADOR', hijos: [

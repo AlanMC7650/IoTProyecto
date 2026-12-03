@@ -37,7 +37,7 @@ dependencies:
   http: ^1.6.0
   shared_preferences: ^2.5.5
   fl_chart: ^1.2.0
-  fetch_client: ^1.2.1
+  web_socket_channel: ^3.0.3
 
 dev_dependencies:
   flutter_test:

@@ -11,7 +11,7 @@ router.get("/", authMiddleware, async (req, res) => {
   const id_dispositivo = Number(req.query.dispositivo);
   // El dueño o el superadmin
   await DispositivoService.obtenerParaVer(id_dispositivo, req.cliente!);
-  RealtimeService.suscribir(id_dispositivo, res);
+  RealtimeService.suscribirSse(id_dispositivo, res);
 });
 
 export default router;

@@ -6,6 +6,9 @@ const colorValvula = Color(0xFF7B61C9);
 const colorPeligro = Color(0xFFE63946);
 const colorOk = Color(0xFF2CA02C);
 const colorTextoSuave = Color(0xFF8D99AE);
+// Mismos acentos que el dashboard web (estilo Power BI)
+const colorNavy = Color(0xFF16324F);
+const colorAcento = Color(0xFFF4A261);
 
 // Color de cada estado del LED RGB, igual que el LED físico
 const Map<String, Color> coloresLed = {
