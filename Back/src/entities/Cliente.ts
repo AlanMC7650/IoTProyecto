@@ -1,7 +1,7 @@
 import { Entity, PrimaryGeneratedColumn, Column, OneToMany } from "typeorm";
-import { SerieLeibniz } from "./SerieLeibniz";
-import { SerieFibonacci } from "./SerieFibonacci";
-import { SerieTaylor } from "./SerieTaylor";
+import { Dispositivo } from "./Dispositivo";
+
+export type Rol = "usuario" | "admin";
 
 @Entity("cliente")
 export class Cliente {
@@ -20,15 +20,15 @@ export class Cliente {
   @Column({ length: 255, select: false })
   password_hash!: string;
 
+  @Column({ type: "varchar", length: 10, default: "usuario" })
+  rol!: Rol;
+
+  @Column({ default: true })
+  activo!: boolean;
+
   @Column({ type: "timestamp", default: () => "NOW()" })
   fecha_registro!: Date;
 
-  @OneToMany(() => SerieLeibniz, (s) => s.cliente)
-  leibniz!: SerieLeibniz[];
-
-  @OneToMany(() => SerieFibonacci, (s) => s.cliente)
-  fibonacci!: SerieFibonacci[];
-
-  @OneToMany(() => SerieTaylor, (s) => s.cliente)
-  taylor!: SerieTaylor[];
+  @OneToMany(() => Dispositivo, (d) => d.cliente)
+  dispositivos!: Dispositivo[];
 }

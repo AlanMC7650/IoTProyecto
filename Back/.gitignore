@@ -4,3 +4,4 @@ dist
 ngrok.yml
 *.log
 .DS_Store
+.simulador.json

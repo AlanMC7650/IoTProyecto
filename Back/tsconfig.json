@@ -2,7 +2,7 @@
   "compilerOptions": {
     // File Layout
     "rootDir": "./src",
-    "outDir": "public",
+    "outDir": "./dist",
 
     // Environment Settings
     "module": "commonjs",

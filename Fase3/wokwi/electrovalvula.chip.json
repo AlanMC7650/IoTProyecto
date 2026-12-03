@@ -1,0 +1,17 @@
+{
+  "name": "Electroválvula NC",
+  "author": "AquaControl",
+  "pins": [
+    "L",
+    "N",
+    "",
+    "AGUA",
+    "",
+    ""
+  ],
+  "controls": [],
+  "display": {
+    "width": 288,
+    "height": 120
+  }
+}
