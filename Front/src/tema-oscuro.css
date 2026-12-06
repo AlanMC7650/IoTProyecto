@@ -1,0 +1,289 @@
+/* Tema oscuro "agua" para toda la web. */
+:root {
+  color-scheme: dark;
+  --primary: #2BB5A5;
+  --primary-dark: #22988B;
+  --cyan: #48CAE4;
+  --cyan-soft: rgba(72,202,228,.12);
+  --page: #061520;
+  --surface: rgba(14,42,58,.62);
+  --surface-solida: #0C2533;
+  --text-primary: #E6F4FA;
+  --text-secondary: #A9C6D3;
+  --text-muted: #6F90A0;
+  --border: rgba(125,249,255,.10);
+  --border-strong: rgba(125,249,255,.20);
+  --success-bg: rgba(46,204,113,.14);
+  --success: #5BE39A;
+  --danger-bg: rgba(230,57,70,.16);
+  --danger: #FF8A93;
+  --shadow: 0 10px 30px rgba(0,0,0,.28);
+  --radius: 14px;
+  --navy: #071B28;
+  --navy-2: #0F3347;
+  --accent: #48CAE4;
+  --vidrio: linear-gradient(145deg, rgba(22,64,86,.55) 0%, rgba(10,34,48,.6) 100%);
+}
+
+body {
+  background:
+    radial-gradient(circle at 85% 0%, rgba(72,202,228,.12), transparent 40%),
+    radial-gradient(circle at 10% 100%, rgba(42,157,143,.14), transparent 45%),
+    var(--page);
+  background-attachment: fixed;
+  color: var(--text-primary);
+}
+::selection { background: rgba(72,202,228,.35); }
+a { color: #7DE3F4; }
+code { background: rgba(125,249,255,.1); color: #9BEFFF; }
+
+* { scrollbar-color: rgba(125,249,255,.25) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: rgba(125,249,255,.2); border-radius: 10px; }
+
+.kpi, .bi-card, .panel, .tarjeta, .panel-componente, .generar-form, .estado-vacio, .pasos-vinculacion {
+  background: var(--vidrio);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.04);
+  backdrop-filter: blur(12px);
+}
+.estado-vacio { border-style: dashed; border-color: var(--border-strong); }
+.kpi, .bi-card, .tarjeta { transition: border-color .25s, transform .25s; }
+.kpi:hover, .tarjeta:hover { border-color: rgba(125,249,255,.28); transform: translateY(-2px); }
+.bi-card:hover { border-color: rgba(125,249,255,.2); }
+
+.kpi-destacada {
+  background:
+    radial-gradient(circle at 100% 0%, rgba(125,249,255,.25), transparent 55%),
+    linear-gradient(135deg, #0E5A6E 0%, #12808A 60%, #2BB5A5 100%);
+  border-color: rgba(125,249,255,.35);
+  box-shadow: 0 12px 30px rgba(18,128,138,.35);
+}
+.kpi-destacada .kpi-icono { color: #fff; }
+.kpi-valvula.abierta { color: #5BE39A; }
+.kpi-valvula.cerrada { color: #FF6B78; }
+.tendencia.sube { color: #FF9BA4; background: rgba(230,57,70,.16); }
+.tendencia.baja { color: #5BE39A; background: rgba(46,204,113,.14); }
+
+.sidebar {
+  background: linear-gradient(180deg, rgba(7,27,40,.96) 0%, rgba(4,16,24,.98) 100%);
+  border-right: 1px solid var(--border);
+}
+.sidebar-logo {
+  background: rgba(72,202,228,.12); border: 1px solid rgba(125,249,255,.25);
+  color: #fff;
+}
+.sidebar-nav button.activa { background: rgba(72,202,228,.14); box-shadow: inset 3px 0 0 var(--accent); }
+.sidebar-nav button:hover { background: rgba(72,202,228,.1); }
+.avatar { background: linear-gradient(135deg, var(--cyan), var(--primary)); color: #04121C; }
+.sidebar-admin { background: rgba(123,97,201,.16); color: #C9B8FF; }
+.sidebar-admin:hover { background: rgba(123,97,201,.26); }
+
+.dashboard-kicker { color: var(--accent); }
+.topbar-user {
+  background: var(--vidrio); border-color: var(--border); color: var(--text-secondary);
+  backdrop-filter: blur(10px);
+}
+
+.dashboard-tabs button, .btn-secundario, .btn-peligro, .exportar-bar button, .botones-modo button {
+  background: rgba(14,42,58,.6); border-color: var(--border-strong); color: var(--text-secondary);
+}
+.dashboard-tabs button:hover, .btn-secundario:hover, .exportar-bar button:hover {
+  color: #7DF9FF; border-color: rgba(125,249,255,.45);
+}
+.dashboard-tabs button.activa, .exportar-bar button.activa {
+  background: linear-gradient(135deg, var(--primary), #1f8fb0); border-color: transparent; color: #fff;
+  box-shadow: 0 6px 16px rgba(31,143,176,.35);
+}
+.btn-peligro { color: var(--danger); }
+.btn-peligro:hover { background: var(--danger-bg); border-color: rgba(255,120,130,.35); }
+.btn-primary, .generar-form button, .clave-api-fila button, .limite-form button[type="submit"] {
+  background: linear-gradient(135deg, var(--primary), #1f8fb0); color: #fff;
+  box-shadow: 0 6px 16px rgba(31,143,176,.3);
+}
+.btn-primary:hover, .generar-form button:hover, .clave-api-fila button:hover { background: linear-gradient(135deg, #34c7b6, #25a3c7); }
+.btn-pildora { background: linear-gradient(135deg, var(--cyan), var(--primary)); color: #04121C; }
+.btn-link { color: #7DE3F4; }
+.botones-modo button:hover { border-color: #A58BFF; color: #C9B8FF; }
+.botones-modo button.activa { background: #7B61C9; border-color: #7B61C9; color: #fff; }
+
+.segmentado { background: rgba(4,18,28,.6); border: 1px solid var(--border); }
+.segmentado button:hover { color: #7DF9FF; }
+.segmentado button.activa { background: rgba(72,202,228,.18); color: #fff; box-shadow: none; }
+.segmentado .btn-exportar { color: #7DF9FF; }
+
+.generar-form input, .generar-form select, .clave-api-fila input, .limite-form input, .buscador, .auth-card input {
+  background: rgba(4,22,34,.6); border: 1px solid var(--border-strong); color: var(--text-primary);
+}
+.generar-form input:focus, .generar-form select:focus, .limite-form input:focus, .buscador:focus, .auth-card input:focus {
+  border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(72,202,228,.18); outline: none;
+}
+input::placeholder { color: var(--text-muted); }
+select option { background: var(--surface-solida); color: var(--text-primary); }
+.rango-form { background: rgba(4,22,34,.45); }
+
+.chip-estado { background: rgba(14,42,58,.7); border-color: var(--border-strong); color: var(--text-secondary); }
+.chip-estado.ok { color: #5BE39A; background: rgba(46,204,113,.12); border-color: rgba(91,227,154,.3); }
+.etiqueta-sensor { color: #7DF9FF; background: rgba(72,202,228,.14); }
+.etiqueta-actuador, .etiqueta-solo-lectura { color: #C9B8FF; background: rgba(123,97,201,.2); }
+.texto-destacado { color: #FFB877; }
+.banner-alerta, .alerta-fuga, .auth-error { background: var(--danger-bg); color: var(--danger); border-color: rgba(255,120,130,.3); }
+.clave-api { background: rgba(72,202,228,.08); border-color: rgba(72,202,228,.3); }
+.clave-api > strong { color: #7DF9FF; }
+.estado-vacio-icono { background: rgba(72,202,228,.14); color: #7DF9FF; }
+
+.evento-tipo { background: rgba(125,249,255,.08); color: var(--text-secondary); }
+.evento-tipo.fuga { background: rgba(230,57,70,.18); color: #FF9BA4; }
+.evento-tipo.limite { background: rgba(244,162,97,.18); color: #FFB877; }
+.evento-tipo.flujo_continuo { background: rgba(72,202,228,.16); color: #7DE3F4; }
+.evento-tipo.valvula { background: rgba(123,97,201,.2); color: #C9B8FF; }
+
+.pastilla { background: rgba(125,249,255,.08); color: var(--text-muted); }
+.pastilla.abierta { background: linear-gradient(135deg, #22A65A, #2CC46C); box-shadow: 0 6px 18px rgba(44,196,108,.35); }
+.pastilla.cerrada { background: linear-gradient(135deg, #D62F3D, #F04B58); box-shadow: 0 6px 18px rgba(240,75,88,.35); }
+.pastilla.transicion { background: rgba(244,162,97,.18); color: #FFB877; }
+.barra { background: rgba(125,249,255,.1); }
+.medidor-arco { background: conic-gradient(from -90deg, var(--color) calc(var(--pct) * 1.8deg), rgba(125,249,255,.1) 0 180deg, transparent 0); }
+.dona-centro strong { color: var(--text-primary); }
+.dona-vacia { border-color: var(--border-strong); }
+.bi-pie { border-top-color: var(--border); }
+.bi-pie b, .leyenda-bi dd { color: var(--text-primary); }
+.leyenda-bi div { border-bottom-color: var(--border); }
+.led-virtual { outline: 1px solid rgba(125,249,255,.1); }
+
+.tabla-usuarios th { color: var(--text-muted); border-bottom-color: var(--border-strong); }
+.tabla-usuarios td { border-bottom-color: var(--border); }
+.tabla-usuarios tbody tr { transition: background .2s; }
+.tabla-usuarios tbody tr:hover { background: rgba(72,202,228,.06); }
+.tab-admin { background: rgba(123,97,201,.16); color: #C9B8FF; border-color: rgba(123,97,201,.3); }
+
+.recharts-default-tooltip {
+  background: rgba(6,24,36,.95) !important;
+  border: 1px solid rgba(125,249,255,.25) !important;
+  border-radius: 10px;
+  box-shadow: 0 10px 24px rgba(0,0,0,.4);
+}
+.recharts-tooltip-label { color: var(--text-primary) !important; }
+.sidebar-logo .gota-sm { width: 22px; height: 22px; }
+
+/* Lectura principal y tarjetas plegables */
+.lectura-caudal {
+  display: flex; flex-direction: column; gap: 4px;
+  margin: 8px 20px 0; padding: 12px 14px;
+  border: 1px solid rgba(125,249,255,.18); border-radius: 12px;
+  background: rgba(4,22,34,.42);
+}
+.lectura-caudal strong { color: #7DF9FF; font-size: 18px; }
+.lectura-caudal span { color: var(--text-secondary); font-size: 12px; }
+
+.plegable-cabecera { cursor: pointer; }
+.plegable-boton { border: 0; background: transparent; color: inherit; padding: 0; text-align: left; }
+.plegable-derecha { display: flex; align-items: center; gap: 10px; }
+.plegable-resumen { color: #7DF9FF; font-size: 12px; font-weight: 800; }
+.plegable-flecha { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: rgba(125,249,255,.08); transition: transform .25s; }
+.plegable-flecha svg { width: 16px; height: 16px; fill: none; stroke: #7DF9FF; stroke-width: 2; }
+.plegable.abierta .plegable-flecha { transform: rotate(180deg); }
+.plegable-cuerpo { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .35s ease, opacity .25s ease, padding .35s ease; }
+.plegable.plegada .plegable-cuerpo { grid-template-rows: 0fr; opacity: 0; }
+.plegable-interior { min-height: 0; overflow: hidden; }
+
+.barras-crecen { animation: barras-entra .7s ease-out both; transform-origin: bottom; }
+.cabeza-onda { fill: rgba(125,249,255,.18); stroke: rgba(125,249,255,.55); stroke-width: 2; animation: cabeza-pulsa 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes barras-entra { from { transform: scaleY(.15); opacity: .3; } to { transform: scaleY(1); opacity: 1; } }
+@keyframes cabeza-pulsa { 0% { transform: scale(.55); opacity: .9; } 100% { transform: scale(1.35); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .barras-crecen, .cabeza-onda { animation: none; }
+  .plegable-cuerpo { transition: none; }
+}
+
+/* Aviso de simulación en el encabezado del dashboard */
+.topbar-derecha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.chip-simulacion {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 12px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; color: #7CFFB2;
+  background: rgba(46,204,113,.12); border: 1px solid rgba(91,227,154,.35);
+}
+
+/* =====================================================================
+   Gráficas en tiempo real, lectura en mL/s y tarjetas plegables
+   ===================================================================== */
+
+/* Línea del caudal con brillo y punto final que late */
+.grafica-vivo .area-caudal .recharts-area-curve { filter: drop-shadow(0 0 6px rgba(72,202,228,.55)); }
+.cabeza-onda {
+  fill: rgba(125,249,255,.28);
+  transform-box: fill-box; transform-origin: center;
+  animation: cabeza-onda 1.6s ease-out infinite;
+}
+@keyframes cabeza-onda { from { transform: scale(.35); opacity: .9; } to { transform: scale(1.5); opacity: 0; } }
+
+/* Lectura grande: "100 mL por segundo · ≈ 1 vaso cada 2,5 s" */
+.caudal-lectura {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 22px;
+  padding: 12px 16px; border-radius: 12px;
+  background: linear-gradient(90deg, rgba(72,202,228,.10), rgba(42,157,143,.04));
+  border: 1px solid rgba(125,249,255,.12);
+}
+.caudal-lectura-valor { display: flex; align-items: baseline; gap: 8px; }
+.caudal-lectura-valor strong { font-size: 34px; line-height: 1; letter-spacing: -.03em; color: #7DF9FF; font-variant-numeric: tabular-nums; }
+.caudal-lectura-valor small { font-size: 13px; color: var(--text-secondary); font-weight: 600; }
+.caudal-lectura-texto { font-size: 13px; color: var(--text-primary); }
+.caudal-lectura-total { margin-left: auto; font-size: 12.5px; color: var(--text-secondary); }
+.caudal-lectura-total b { color: var(--text-primary); }
+/* Gotita que cae mientras pasa agua */
+.caudal-gota {
+  align-self: center; width: 12px; height: 16px; flex-shrink: 0;
+  background: #48CAE4; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  opacity: .35; transform: rotate(0);
+}
+.caudal-lectura.corriendo .caudal-gota { opacity: 1; animation: gota-cae 1.1s ease-in infinite; }
+@keyframes gota-cae {
+  0% { transform: translateY(-6px) scale(.8); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(8px) scale(1); opacity: 0; }
+}
+
+/* Tarjetas plegables */
+.bi-card .plegable-cabecera { cursor: pointer; user-select: none; border-radius: 10px; margin: -6px -8px 10px; padding: 6px 8px; transition: background .2s, margin .45s; }
+.bi-card.plegada .plegable-cabecera { margin-bottom: -6px; }
+.plegable-cabecera:hover { background: rgba(72,202,228,.06); }
+.plegable-boton {
+  all: unset; cursor: pointer; font: inherit; color: inherit;
+  border-radius: 6px;
+}
+.plegable-boton:focus-visible { outline: 2px solid #7DF9FF; outline-offset: 3px; }
+.plegable-derecha { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.plegable-resumen { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+.plegable-resumen b { color: #7DF9FF; }
+.plegable-flecha {
+  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(72,202,228,.10); border: 1px solid rgba(125,249,255,.18);
+  transition: transform .4s cubic-bezier(.4,0,.2,1), background .2s;
+}
+.plegable-flecha svg { width: 16px; height: 16px; fill: none; stroke: #7DF9FF; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.plegable-cabecera:hover .plegable-flecha { background: rgba(72,202,228,.2); }
+.plegada .plegable-flecha { transform: rotate(-90deg); }
+.plegable-cuerpo {
+  display: grid; grid-template-rows: 1fr; opacity: 1;
+  transition: grid-template-rows .45s cubic-bezier(.4,0,.2,1), opacity .35s ease;
+}
+.plegada .plegable-cuerpo { grid-template-rows: 0fr; opacity: 0; }
+.plegable-interior { min-height: 0; overflow: hidden; }
+.bi-card.plegada { align-self: start; gap: 0; }
+.bi-card-header.plegable-cabecera { flex-wrap: nowrap; align-items: center; }
+@media (max-width: 700px) {
+  .bi-card-header.plegable-cabecera { flex-direction: row; }
+  .plegable-resumen { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cabeza-onda, .caudal-lectura.corriendo .caudal-gota { animation: none; }
+  .plegable-cuerpo, .plegable-flecha { transition: none; }
+}
+
+/* Barras: al aparecer, la gráfica se "llena" de abajo hacia arriba como agua.
+   La animación va en el contenedor (se monta una sola vez), no en cada barra. */
+.barras-crecen { animation: llenar 1s cubic-bezier(.2,.8,.2,1) both; }
+.barras-crecen .recharts-bar-rectangle path:hover { filter: brightness(1.15) drop-shadow(0 0 6px rgba(72,202,228,.5)); }
+@keyframes llenar { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .barras-crecen { animation: none; } }

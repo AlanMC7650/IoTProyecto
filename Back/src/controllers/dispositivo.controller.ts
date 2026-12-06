@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { DispositivoService } from "../services/dispositivo.service";
+import { SimulacionService } from "../services/simulacion.service";
 
 export const DispositivoController = {
   async vincular(req: Request, res: Response) {
@@ -11,6 +12,7 @@ export const DispositivoController = {
   },
 
   async listar(req: Request, res: Response) {
+    await SimulacionService.asegurarPara(req.cliente!.id_cliente);
     const dispositivos = await DispositivoService.listar(
       req.cliente!.id_cliente
     );

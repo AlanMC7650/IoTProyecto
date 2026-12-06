@@ -10,6 +10,7 @@ import router from "./routes";
 import { errorHandler } from "./middlewares/errorHandler";
 import { RealtimeService } from "./services/realtime.service";
 import { WebSocketService } from "./services/websocket.service";
+import { SimulacionService } from "./services/simulacion.service";
 
 dotenv.config();
 
@@ -45,6 +46,7 @@ AppDataSource.initialize()
   .then(() => {
     console.log("Conexión a Postgres establecida");
     RealtimeService.iniciar();
+    SimulacionService.limpiarAlIniciar().catch((e) => console.error("[simulación]", e.message));
 
     const PORT = process.env.PORT || 3000;
     const servidor = app.listen(PORT, () => {

@@ -3,7 +3,10 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { DispositivoDashboard } from "../components/DispositivoDashboard";
 import { VincularDispositivo } from "../components/VincularDispositivo";
+import { GotaAnimada } from "../components/GotaAnimada";
 import { DispositivosApi } from "../services/dispositivos.service";
+import { SimulacionApi } from "../services/simulacion.service";
+import { BotonInstalarApp } from "../components/InstalarApp";
 import { mensajeError } from "../services/errors";
 import type { Dispositivo } from "../types/api";
 
@@ -21,6 +24,11 @@ export function DashboardPage() {
   const [vista, setVista] = useState<Vista>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [simulacion, setSimulacion] = useState(false);
+
+  useEffect(() => {
+    SimulacionApi.estado().then((e) => setSimulacion(e.activa)).catch(() => {});
+  }, []);
 
   useEffect(() => {
     let cancelado = false;
@@ -79,7 +87,7 @@ export function DashboardPage() {
     <div className="dashboard-shell">
       <aside className="sidebar">
         <div className="sidebar-brand">
-          <div className="sidebar-logo">≈</div>
+          <div className="sidebar-logo"><GotaAnimada className="gota-sm" /></div>
           <div>
             <strong>AquaControl</strong>
             <small>Mide. Controla. Ahorra.</small>
@@ -121,6 +129,7 @@ export function DashboardPage() {
               <small>{cliente?.rol === "admin" ? "Superadministrador" : "Cuenta activa"}</small>
             </div>
           </div>
+          <BotonInstalarApp className="sidebar-instalar" />
           <button className="sidebar-logout" onClick={onLogout}>Cerrar sesión</button>
         </div>
       </aside>
@@ -132,7 +141,14 @@ export function DashboardPage() {
             <h1>Monitor de agua</h1>
             <p>Caudal, sensor de agua, electroválvula y LED de cada dispositivo, en tiempo real.</p>
           </div>
-          <div className="topbar-user">Hola, {cliente?.nombre ?? "Usuario"}</div>
+          <div className="topbar-derecha">
+            {simulacion && (
+              <span className="chip-simulacion" title="Los datos vienen del ESP32 virtual del servidor">
+                <span className="lg-dot" /> Simulación activa
+              </span>
+            )}
+            <div className="topbar-user">Hola, {cliente?.nombre ?? "Usuario"}</div>
+          </div>
         </header>
 
         <nav className="dashboard-tabs" aria-label="Dispositivos">

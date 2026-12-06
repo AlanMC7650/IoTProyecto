@@ -6,6 +6,7 @@ import { RegisterPage } from "./pages/RegisterPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { AdminPage } from "./pages/AdminPage";
 import { AdminUsuarioPage } from "./pages/AdminUsuarioPage";
+import { InstalarApp } from "./components/InstalarApp";
 
 function App() {
   return (
@@ -41,6 +42,8 @@ function App() {
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </AuthProvider>
+      {/* Pregunta si querés instalar la app en el celular (Android / iPhone) */}
+      <InstalarApp />
     </BrowserRouter>
   );
 }
