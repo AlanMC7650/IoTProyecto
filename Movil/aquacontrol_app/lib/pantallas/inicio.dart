@@ -4,6 +4,8 @@ import '../modelos.dart';
 import '../servicios/api.dart';
 import '../servicios/sesion.dart';
 import '../tema.dart';
+import '../widgets/gota_animada.dart';
+import '../widgets/simulacion_switch.dart';
 import 'dispositivo.dart';
 import 'login.dart';
 import 'vincular.dart';
@@ -21,6 +23,7 @@ class InicioPantalla extends StatefulWidget {
 class _InicioPantallaState extends State<InicioPantalla> {
   List<Dispositivo>? _dispositivos;
   String? _error;
+  bool _simulacion = false;
 
   @override
   void initState() {
@@ -29,6 +32,10 @@ class _InicioPantallaState extends State<InicioPantalla> {
   }
 
   Future<void> _cargar() async {
+    // Si el modo simulación está activo se avisa arriba (como en la web)
+    Api.instancia.simulacion().then((e) {
+      if (mounted) setState(() => _simulacion = e.activa);
+    }).catchError((_) {});
     try {
       final lista = await Api.instancia.dispositivos();
       if (mounted) {
@@ -75,7 +82,12 @@ class _InicioPantallaState extends State<InicioPantalla> {
     final nombre = Sesion.instancia.cliente?.nombre;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('AquaControl', style: TextStyle(fontWeight: FontWeight.w700)),
+        titleSpacing: 16,
+        title: const Row(children: [
+          GotaAnimada(tamano: 28),
+          SizedBox(width: 8),
+          Text('AquaControl', style: TextStyle(fontWeight: FontWeight.w800)),
+        ]),
         actions: [IconButton(onPressed: _cerrarSesion, icon: const Icon(Icons.logout), tooltip: 'Cerrar sesión')],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -83,13 +95,21 @@ class _InicioPantallaState extends State<InicioPantalla> {
         icon: const Icon(Icons.add),
         label: const Text('Vincular'),
       ),
-      body: RefreshIndicator(
+      body: FondoAgua(
+        child: RefreshIndicator(
         onRefresh: _cargar,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
           children: [
+            const Text('MONITOR DE AGUA',
+                style: TextStyle(fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.w800, color: colorCian)),
+            const SizedBox(height: 4),
             Text(nombre == null ? 'Tus dispositivos' : 'Hola, $nombre',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            if (_simulacion) ...[
+              const SizedBox(height: 8),
+              const Align(alignment: Alignment.centerLeft, child: ChipSimulacion()),
+            ],
             const SizedBox(height: 4),
             const Text('Tocá un dispositivo para ver su consumo en tiempo real.',
                 style: TextStyle(color: colorTextoSuave)),
@@ -101,6 +121,7 @@ class _InicioPantallaState extends State<InicioPantalla> {
             ...?_dispositivos?.map((d) => _TarjetaDispositivo(dispositivo: d, alTocar: () => _abrir(d))),
           ],
         ),
+      ),
       ),
     );
   }
@@ -119,22 +140,22 @@ class _TarjetaDispositivo extends StatelessWidget {
         onTap: alTocar,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: CircleAvatar(
-          backgroundColor: colorPrimario.withValues(alpha: 0.12),
-          child: const Icon(Icons.water_drop_outlined, color: colorPrimario),
+          backgroundColor: const Color(0x1F48CAE4),
+          child: Icon(Icons.water_drop, color: d.enLinea ? colorCianClaro : colorTextoSuave),
         ),
         title: Text(d.nombre, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Row(children: [
           Icon(Icons.circle, size: 10, color: d.enLinea ? colorOk : colorTextoSuave),
           const SizedBox(width: 6),
           Flexible(
-            child: Text(d.enLinea
+            child: Text(style: const TextStyle(color: colorTextoSecundario), d.enLinea
                 ? 'En línea'
                 : d.ultimaConexion == null
                     ? 'Todavía no envió datos'
                     : 'Desconectado · ${haceCuanto(d.ultimaConexion!)}'),
           ),
         ]),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: const Icon(Icons.chevron_right, color: colorTextoSuave),
       ),
     );
   }
@@ -149,7 +170,7 @@ class _SinDispositivos extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(children: [
-          const Icon(Icons.sensors, size: 40, color: colorPrimario),
+          const Icon(Icons.sensors, size: 40, color: colorCian),
           const SizedBox(height: 10),
           Text('Todavía no tenés dispositivos', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 6),

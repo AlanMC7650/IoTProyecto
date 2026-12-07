@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../servicios/api.dart';
 import '../servicios/sesion.dart';
 import '../tema.dart';
+import '../widgets/auth_layout.dart';
+import '../widgets/simulacion_switch.dart';
 import 'registro.dart';
 
 class LoginPantalla extends StatefulWidget {
@@ -16,6 +18,7 @@ class _LoginPantallaState extends State<LoginPantalla> {
   final _formulario = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  bool _verPassword = false;
   bool _enviando = false;
   String? _error;
 
@@ -37,82 +40,88 @@ class _LoginPantallaState extends State<LoginPantalla> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formulario,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _Marca(subtitulo: 'Iniciá sesión para ver tus dispositivos'),
-                    const SizedBox(height: 28),
-                    TextFormField(
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
-                      autocorrect: false,
-                      decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.mail_outline)),
-                      validator: (v) => (v == null || !v.contains('@')) ? 'Escribí tu email' : null,
-                    ),
-                    const SizedBox(height: 14),
-                    TextFormField(
-                      controller: _password,
-                      obscureText: true,
-                      decoration: const InputDecoration(labelText: 'Contraseña', prefixIcon: Icon(Icons.lock_outline)),
-                      validator: (v) => (v == null || v.length < 6) ? 'Mínimo 6 caracteres' : null,
-                      onFieldSubmitted: (_) => _ingresar(),
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 14),
-                      MensajeError(_error!),
-                    ],
-                    const SizedBox(height: 20),
-                    FilledButton(
-                      onPressed: _enviando ? null : _ingresar,
-                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                      child: Text(_enviando ? 'Ingresando...' : 'Ingresar'),
-                    ),
-                    const SizedBox(height: 8),
-                    TextButton(
-                      onPressed: () => Navigator.of(context)
-                          .push(MaterialPageRoute(builder: (_) => const RegistroPantalla())),
-                      child: const Text('¿No tenés cuenta? Registrate'),
-                    ),
-                    const SizedBox(height: 18),
-                    const SelectorServidor(),
-                  ],
-                ),
-              ),
-            ),
+    return AuthLayout(
+      titulo: 'Cada gota cuenta.\nControlala desde cualquier lugar.',
+      descripcion: 'Medí el consumo de agua de tu vivienda segundo a segundo, recibí alertas de consumo '
+          'anormal y abrí o cerrá la electroválvula con un toque.',
+      tarjeta: Form(
+        key: _formulario,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const SimulacionSwitch(),
+          const SizedBox(height: 18),
+          const AuthCardHead(titulo: 'Bienvenido de nuevo', subtitulo: 'Iniciá sesión para ver el consumo de tu hogar'),
+          const SizedBox(height: 22),
+          TextFormField(
+            controller: _email,
+            enabled: !_enviando,
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            autofillHints: const [AutofillHints.email],
+            decoration:
+                const InputDecoration(labelText: 'Email', hintText: 'tu@email.com', prefixIcon: Icon(Icons.mail_outline)),
+            validator: (v) => (v == null || !v.contains('@')) ? 'Escribí tu email' : null,
           ),
-        ),
+          const SizedBox(height: 14),
+          TextFormField(
+            controller: _password,
+            enabled: !_enviando,
+            obscureText: !_verPassword,
+            autofillHints: const [AutofillHints.password],
+            decoration: InputDecoration(
+              labelText: 'Contraseña',
+              hintText: '••••••••',
+              prefixIcon: const Icon(Icons.lock_outline),
+              suffixIcon: BotonOjo(visible: _verPassword, onPressed: () => setState(() => _verPassword = !_verPassword)),
+            ),
+            validator: (v) => (v == null || v.length < 6) ? 'Mínimo 6 caracteres' : null,
+            onFieldSubmitted: (_) => _ingresar(),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 14),
+            MensajeError(_error!),
+          ],
+          const SizedBox(height: 20),
+          BotonDegradado(
+            onPressed: _enviando ? null : _ingresar,
+            child: _enviando
+                ? const Row(mainAxisSize: MainAxisSize.min, children: [
+                    SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white)),
+                    SizedBox(width: 10),
+                    Text('Ingresando...'),
+                  ])
+                : const Text('Ingresar  →'),
+          ),
+          const SizedBox(height: 18),
+          const DivisorTexto('¿Primera vez aquí?'),
+          const SizedBox(height: 14),
+          BotonSecundario(
+            'Crear una cuenta nueva',
+            onPressed: _enviando
+                ? null
+                : () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegistroPantalla())),
+          ),
+          const SizedBox(height: 16),
+          const PieSeguro('Conexión segura · contraseñas cifradas con bcrypt'),
+          const SizedBox(height: 6),
+          const SelectorServidor(),
+        ]),
       ),
     );
   }
 }
 
-class _Marca extends StatelessWidget {
-  final String subtitulo;
-  const _Marca({required this.subtitulo});
+class BotonOjo extends StatelessWidget {
+  final bool visible;
+  final VoidCallback onPressed;
+  const BotonOjo({super.key, required this.visible, required this.onPressed});
 
   @override
   Widget build(BuildContext context) {
-    return Column(children: [
-      Container(
-        width: 60,
-        height: 60,
-        decoration: BoxDecoration(color: colorPrimario, borderRadius: BorderRadius.circular(16)),
-        child: const Icon(Icons.water_drop, color: Colors.white, size: 32),
-      ),
-      const SizedBox(height: 14),
-      Text('AquaControl', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
-      const SizedBox(height: 4),
-      Text(subtitulo, style: const TextStyle(color: colorTextoSuave), textAlign: TextAlign.center),
-    ]);
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: visible ? 'Ocultar contraseña' : 'Mostrar contraseña',
+      icon: Icon(visible ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+    );
   }
 }
 
@@ -124,8 +133,12 @@ class MensajeError extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: const Color(0xFFFFEBEE), borderRadius: BorderRadius.circular(10)),
-      child: Text(texto, style: const TextStyle(color: Color(0xFFC62828))),
+      decoration: BoxDecoration(
+        color: const Color(0x29E63946),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0x59FF7882)),
+      ),
+      child: Text(texto, style: const TextStyle(color: colorPeligroTexto)),
     );
   }
 }

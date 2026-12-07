@@ -58,6 +58,8 @@ class Lectura {
   final DateTime fecha;
   final double caudal;
   final double volumen;
+  // Pulsos contados en el intervalo (en lecturas agrupadas, la suma)
+  final int pulsos;
   final int? nivelAgua;
   final bool fuga;
   final bool? valvulaAbierta;
@@ -68,6 +70,7 @@ class Lectura {
     required this.fecha,
     required this.caudal,
     required this.volumen,
+    this.pulsos = 0,
     required this.nivelAgua,
     required this.fuga,
     required this.valvulaAbierta,
@@ -79,12 +82,62 @@ class Lectura {
         fecha: DateTime.parse(j['fecha_medicion'] as String),
         caudal: aDouble(j['caudal_lmin']) ?? 0,
         volumen: aDouble(j['volumen_l']) ?? 0,
+        pulsos: aDouble(j['pulsos'])?.round() ?? 0,
         nivelAgua: aDouble(j['nivel_agua'])?.round(),
         fuga: (j['fuga'] ?? false) as bool,
         valvulaAbierta: j['valvula_abierta'] as bool?,
         ledEstado: j['led_estado'] as String?,
         ledBrillo: aDouble(j['led_brillo'])?.round(),
       );
+}
+
+// Resumen de un rango de tiempo (GET /dispositivos/:id/resumen)
+class Resumen {
+  final int cantidadLecturas;
+  final double caudalPromedio;
+  final double caudalMaximo;
+  final double litrosConsumidos;
+  final int minutosValvulaCerrada;
+
+  Resumen({
+    required this.cantidadLecturas,
+    required this.caudalPromedio,
+    required this.caudalMaximo,
+    required this.litrosConsumidos,
+    required this.minutosValvulaCerrada,
+  });
+
+  factory Resumen.desdeJson(Map<String, dynamic> j) => Resumen(
+        cantidadLecturas: aDouble(j['cantidad_lecturas'])?.round() ?? 0,
+        caudalPromedio: aDouble(j['caudal_promedio']) ?? 0,
+        caudalMaximo: aDouble(j['caudal_maximo']) ?? 0,
+        litrosConsumidos: aDouble(j['litros_consumidos']) ?? 0,
+        minutosValvulaCerrada: aDouble(j['minutos_valvula_cerrada'])?.round() ?? 0,
+      );
+
+  // Suma una lectura del tiempo real, así se actualiza al instante sin pedirle
+  // nada al Back (igual que sumarLectura de la web)
+  Resumen sumar(Lectura l, double pulsosPorLitro) {
+    final cantidad = cantidadLecturas + 1;
+    return Resumen(
+      cantidadLecturas: cantidad,
+      caudalPromedio: (caudalPromedio * cantidadLecturas + l.caudal) / cantidad,
+      caudalMaximo: l.caudal > caudalMaximo ? l.caudal : caudalMaximo,
+      litrosConsumidos: litrosConsumidos + l.pulsos / pulsosPorLitro,
+      minutosValvulaCerrada: minutosValvulaCerrada,
+    );
+  }
+}
+
+// Modo simulación del servidor (GET/POST /simulacion)
+class EstadoSimulacion {
+  final bool activa;
+  final bool permitida;
+
+  EstadoSimulacion({required this.activa, required this.permitida});
+
+  factory EstadoSimulacion.desdeJson(Map<String, dynamic> j) =>
+      EstadoSimulacion(activa: (j['activa'] ?? false) as bool, permitida: (j['permitida'] ?? true) as bool);
 }
 
 // Qué tiene que hacer la válvula y por qué (lo calcula la base de datos)

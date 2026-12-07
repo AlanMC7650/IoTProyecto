@@ -41,7 +41,7 @@ class _VincularPantallaState extends State<VincularPantalla> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Vincular dispositivo')),
-      body: SafeArea(
+      body: FondoAgua(child: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Form(
@@ -82,15 +82,14 @@ class _VincularPantallaState extends State<VincularPantalla> {
               ),
               if (_error != null) ...[const SizedBox(height: 8), MensajeError(_error!)],
               const SizedBox(height: 16),
-              FilledButton(
+              BotonDegradado(
                 onPressed: _enviando ? null : _vincular,
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                 child: Text(_enviando ? 'Vinculando...' : 'Vincular'),
               ),
             ]),
           ),
         ),
-      ),
+      )),
     );
   }
 }
@@ -107,8 +106,8 @@ class _Paso extends StatelessWidget {
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         CircleAvatar(
           radius: 11,
-          backgroundColor: colorPrimario,
-          child: Text('$numero', style: const TextStyle(color: Colors.white, fontSize: 12)),
+          backgroundColor: const Color(0x3348CAE4),
+          child: Text('$numero', style: const TextStyle(color: colorCianClaro, fontSize: 12, fontWeight: FontWeight.w800)),
         ),
         const SizedBox(width: 10),
         Expanded(child: Text(texto)),

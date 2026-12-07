@@ -122,9 +122,21 @@ class Api {
     return r == null ? null : Lectura.desdeJson(r as Map<String, dynamic>);
   }
 
-  Future<List<Lectura>> lecturas(int id, DateTime desde) async =>
-      (await _pedir('GET', '/dispositivos/$id/lecturas', query: {'desde': desde.toUtc().toIso8601String()})
-              as List)
+  // agruparS: un punto por intervalo (promedio del caudal, suma de los pulsos)
+  Future<List<Lectura>> lecturas(int id, DateTime desde, {int? agruparS}) async => (await _pedir(
+              'GET', '/dispositivos/$id/lecturas',
+              query: {'desde': desde.toUtc().toIso8601String(), 'agrupar_s': ?agruparS?.toString()}) as List)
           .map((l) => Lectura.desdeJson(l as Map<String, dynamic>))
           .toList();
+
+  Future<Resumen> resumen(int id, DateTime desde) async => Resumen.desdeJson(await _pedir(
+      'GET', '/dispositivos/$id/resumen', query: {'desde': desde.toUtc().toIso8601String()}) as Map<String, dynamic>);
+
+  // --- Modo simulación (ESP32 virtual en el servidor) ---
+
+  Future<EstadoSimulacion> simulacion() async =>
+      EstadoSimulacion.desdeJson(await _pedir('GET', '/simulacion', cerrarSiVence: false) as Map<String, dynamic>);
+
+  Future<EstadoSimulacion> cambiarSimulacion(bool activa) async => EstadoSimulacion.desdeJson(
+      await _pedir('POST', '/simulacion', cuerpo: {'activa': activa}, cerrarSiVence: false) as Map<String, dynamic>);
 }
