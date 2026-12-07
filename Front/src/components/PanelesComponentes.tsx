@@ -19,8 +19,8 @@ const TEXTO_LED: Record<string, string> = {
 
 const SIGNIFICADO_LED: Record<string, string> = {
   apagado: "No está pasando agua",
-  verde: "Caudal bajo (hasta 4 L/min)",
-  amarillo: "Caudal medio (4 a 8 L/min)",
+  verde: "Caudal bajo (hasta 67 mL/s)",
+  amarillo: "Caudal medio (67 a 133 mL/s)",
   rojo: "Caudal alto: pasa mucha agua",
   limite: "Se alcanzó el límite diario",
   fuga: "Hay agua en el piso",
@@ -100,8 +100,8 @@ export function PanelLimite({
       )}
       <dl className="leyenda-bi">
         <div><dt><i style={{ background: color }} />Consumido hoy</dt><dd>{consumo.toFixed(1)} L</dd></div>
-        <div><dt><i style={{ background: "#E5E9F0" }} />Disponible</dt><dd>{limiteActual ? `${Math.max(0, limiteActual - consumo).toFixed(1)} L` : "—"}</dd></div>
-        <div><dt><i style={{ background: "transparent", border: "1px solid #C3CAD5" }} />Límite</dt><dd>{limiteActual ? `${limiteActual} L` : "—"}</dd></div>
+        <div><dt><i style={{ background: "rgba(125,249,255,0.12)" }} />Disponible</dt><dd>{limiteActual ? `${Math.max(0, limiteActual - consumo).toFixed(1)} L` : "—"}</dd></div>
+        <div><dt><i style={{ background: "transparent", border: "1px solid #6F90A0" }} />Límite</dt><dd>{limiteActual ? `${limiteActual} L` : "—"}</dd></div>
       </dl>
       {!onGuardarLimite ? null : editando ? (
         <form className="limite-form" onSubmit={onSubmit}>

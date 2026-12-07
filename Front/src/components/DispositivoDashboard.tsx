@@ -22,10 +22,14 @@ import type { OrdenPendiente } from "./PanelesComponentes";
 import { aguaPct } from "../utils/agua";
 import { exportarLecturasCsv } from "../utils/exportLecturas";
 import { aInputLocal, haceCuanto } from "../utils/tiempo";
+import { aMlS, formatoVolumen, textoVaso } from "../utils/caudal";
+import { NumeroAnimado } from "./charts/animacion";
+import { TarjetaPlegable } from "./TarjetaPlegable";
 
-type RangoId = "10m" | "1h" | "24h" | "personalizado";
+type RangoId = "1m" | "10m" | "1h" | "24h" | "personalizado";
 
 const RANGOS: { id: Exclude<RangoId, "personalizado">; label: string; ms: number }[] = [
+  { id: "1m", label: "1 min", ms: 60 * 1000 },
   { id: "10m", label: "10 min", ms: 10 * 60 * 1000 },
   { id: "1h", label: "1 h", ms: 60 * 60 * 1000 },
   { id: "24h", label: "24 h", ms: 24 * 60 * 60 * 1000 },
@@ -47,6 +51,12 @@ const MOSTRAR_SENSOR_AGUA = false;
 
 const HORA_MS = 60 * 60 * 1000;
 const DIAS_HISTORIAL = 7;
+const TEXTO_RANGO: Record<Exclude<RangoId, "personalizado">, string> = {
+  "1m": "el último minuto",
+  "10m": "los últimos 10 min",
+  "1h": "la última hora",
+  "24h": "las últimas 24 h",
+};
 
 // Suma una lectura del tiempo real al resumen del rango, así se actualiza al
 // instante sin pedirle nada al Back. Cada minuto se vuelve a pedir el resumen exacto.
@@ -160,7 +170,7 @@ export function DispositivoDashboard({ dispositivo, onActualizado, onDesvinculad
   const { id_dispositivo } = dispositivo;
   const pulsosPorLitro = Number(dispositivo.pulsos_por_litro);
 
-  const [rangoId, setRangoId] = useState<RangoId>("10m");
+  const [rangoId, setRangoId] = useState<RangoId>("1m");
   const [desdeInput, setDesdeInput] = useState(() => aInputLocal(new Date(Date.now() - 60 * 60 * 1000)));
   const [hastaInput, setHastaInput] = useState(() => aInputLocal(new Date()));
   const [personalizado, setPersonalizado] = useState<{ desde: string; hasta: string } | null>(null);
@@ -278,7 +288,7 @@ export function DispositivoDashboard({ dispositivo, onActualizado, onDesvinculad
         const rango = rangoVivoRef.current;
         if (rango && rango.ms <= SIN_AGRUPAR_HASTA_MS) {
           const punto = vivoAPunto(v);
-          setPuntosVivos((prev) => [...prev.filter((p) => p.t < punto.t).slice(-30), punto]);
+          setPuntosVivos((prev) => [...prev.filter((p) => p.t < punto.t).slice(-180), punto]);
         }
       },
       onEstado: (nuevoEstado) => {
@@ -421,19 +431,26 @@ export function DispositivoDashboard({ dispositivo, onActualizado, onDesvinculad
   valvulaAbiertaRef.current = valvulaAbierta;
   const nivelAgua = vivoMasNuevo ? vivo!.nivel_agua : ultima?.nivel_agua ?? null;
 
-  const ultimoGuardado = puntos.length ? puntos[puntos.length - 1].t : 0;
-  const puntosGrafica = useMemo(
-    () => [...puntos, ...puntosVivos.filter((p) => p.t > ultimoGuardado)],
-    [puntos, puntosVivos, ultimoGuardado]
-  );
+  // Donde hay pulsos en vivo (uno por segundo) se usan esos; antes, las lecturas
+  // guardadas (una cada 5 s). Así la línea no "salta" cuando llega una lectura.
+  const puntosGrafica = useMemo(() => {
+    if (puntosVivos.length === 0) return puntos;
+    const desde = puntosVivos[0].t;
+    return [...puntos.filter((p) => p.t < desde), ...puntosVivos];
+  }, [puntos, puntosVivos]);
   const porHora = useMemo(() => barrasPorHora(consumo, ahora), [consumo, Math.floor(ahora / 60_000)]); // eslint-disable-line react-hooks/exhaustive-deps
   const porDia = useMemo(() => barrasPorDia(consumo, ahora), [consumo, Math.floor(ahora / 60_000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const horasCompletas = porHora.filter((h) => !h.actual);
+  const promedioHora = horasCompletas.length ? horasCompletas.reduce((s, h) => s + h.litros, 0) / horasCompletas.length : 0;
+  const total24h = porHora.reduce((s, h) => s + h.litros, 0);
   const totalSemana = porDia.reduce((s, d) => s + d.litros, 0);
   const diasConConsumo = porDia.filter((d) => !d.actual && d.litros > 0);
   const promedioDiario = diasConConsumo.length ? diasConConsumo.reduce((s, d) => s + d.litros, 0) / diasConConsumo.length : 0;
   const consumoHoy = estado?.consumo_hoy_l ?? porDia[porDia.length - 1]?.litros ?? 0;
   const variacion = promedioDiario > 0 ? ((consumoHoy - promedioDiario) / promedioDiario) * 100 : null;
   const pendientesFuga = estado?.fugas_pendientes ?? 0;
+  const caudalMlS = enVivo ? aMlS(caudalAhora) : 0;
+  const mlAhora = caudalMlS;
 
   const faltaRango = rangoId === "personalizado" && !personalizado;
   const sinDatos = faltaRango
@@ -499,17 +516,17 @@ export function DispositivoDashboard({ dispositivo, onActualizado, onDesvinculad
       {/* Fila de KPIs */}
       <div className="kpis">
         <Kpi destacada titulo="Caudal ahora" icono="≈"
-          valor={enVivo ? caudalAhora.toFixed(1) : "—"} unidad="L/min"
-          detalle={enVivo ? (caudalAhora < 0.1 ? "No pasa agua" : caudalAhora > CAUDAL_ALTO ? "Caudal alto" : "Pasando agua") : "Sin conexión"} />
-        <Kpi titulo="Consumo de hoy" icono="💧" valor={consumoHoy.toFixed(1)} unidad="L"
+          valor={enVivo ? <NumeroAnimado valor={mlAhora} /> : "—"} unidad="mL/s"
+          detalle={enVivo ? (caudalAhora > CAUDAL_ALTO ? "Caudal alto" : textoVaso(mlAhora, true)) : "Sin conexión"} />
+        <Kpi titulo="Consumo de hoy" icono="💧" valor={<NumeroAnimado valor={consumoHoy} decimales={1} />} unidad="L"
           tendencia={variacion !== null && (
             <span className={`tendencia ${variacion > 0 ? "sube" : "baja"}`}>{variacion > 0 ? "▲" : "▼"} {Math.abs(variacion).toFixed(0)} %</span>
           )}
           detalle={variacion !== null ? "vs. promedio diario" : estado?.limite_diario_l ? `de ${estado.limite_diario_l} L` : "sin límite diario"} />
-        <Kpi titulo="Últimos 7 días" icono="📅" valor={totalSemana.toFixed(1)} unidad="L"
+        <Kpi titulo="Últimos 7 días" icono="📅" valor={<NumeroAnimado valor={totalSemana} decimales={1} />} unidad="L"
           detalle={promedioDiario > 0 ? `prom. ${promedioDiario.toFixed(1)} L/día` : "acumulado"} />
-        <Kpi titulo="Máximo del rango" icono="▲" valor={resumen ? resumen.caudal_maximo.toFixed(1) : "—"} unidad="L/min"
-          detalle={resumen ? `promedio ${resumen.caudal_promedio.toFixed(1)} L/min` : " "} />
+        <Kpi titulo="Máximo del rango" icono="▲" valor={resumen ? <NumeroAnimado valor={aMlS(resumen.caudal_maximo)} /> : "—"} unidad="mL/s"
+          detalle={resumen ? `promedio ${aMlS(resumen.caudal_promedio).toFixed(0)} mL/s` : " "} />
         <Kpi titulo="Válvula" icono="⏻"
           valor={<span className={`kpi-valvula ${valvulaAbierta === null ? "" : valvulaAbierta ? "abierta" : "cerrada"}`}>{valvulaAbierta === null ? "—" : valvulaAbierta ? "Abierta" : "Cerrada"}</span>}
           detalle={resumen ? `cerrada ${resumen.minutos_valvula_cerrada} min en el rango` : " "} />
@@ -521,7 +538,7 @@ export function DispositivoDashboard({ dispositivo, onActualizado, onDesvinculad
           <header className="bi-card-header">
             <div>
               <h3>Caudal en tiempo real <span className="etiqueta-sensor">YF-S201</span></h3>
-              <p>{rangoVivo && rangoVivo.ms <= SIN_AGRUPAR_HASTA_MS ? "Se actualiza cada segundo" : "Promedios por intervalo"} · L/min</p>
+              <p>{rangoVivo && rangoVivo.ms <= SIN_AGRUPAR_HASTA_MS ? "Se actualiza cada segundo" : "Promedios por intervalo"} · mililitros por segundo (mL/s)</p>
             </div>
             <div className="segmentado" role="group" aria-label="Rango de tiempo">
               {RANGOS.map((r) => (
@@ -550,15 +567,32 @@ export function DispositivoDashboard({ dispositivo, onActualizado, onDesvinculad
               <button type="submit">Ver rango</button>
             </form>
           )}
+          {/* Lectura grande y fácil de entender */}
+          <div className={`caudal-lectura ${enVivo && mlAhora >= 1 ? "corriendo" : ""}`}>
+            <div className="caudal-lectura-valor">
+              <span className="caudal-gota" aria-hidden="true" />
+              <strong>{enVivo ? <NumeroAnimado valor={mlAhora} /> : "—"}</strong>
+              <small>mL por segundo</small>
+            </div>
+            <span className="caudal-lectura-texto">{enVivo ? textoVaso(mlAhora) : "Esperando datos del ESP32"}</span>
+            {resumen && (
+              <span className="caudal-lectura-total">
+                Usado en {rangoVivo ? TEXTO_RANGO[rangoVivo.id] : "el rango"}:{" "}
+                <b>{formatoVolumen(resumen.litros_consumidos)}</b>
+              </span>
+            )}
+          </div>
           <div className="panel-grafica">
-            {puntosGrafica.length === 0 ? <p className="muted">{sinDatos}</p> : <GraficaCaudal puntos={puntosGrafica} umbral={CAUDAL_ALTO} />}
+            {puntosGrafica.length === 0
+              ? <p className="muted">{sinDatos}</p>
+              : <GraficaCaudal puntos={puntosGrafica} umbral={CAUDAL_ALTO} ventanaMs={rangoVivo?.ms} enVivo={enVivo} />}
           </div>
           {resumen && (
             <footer className="bi-pie">
-              <span><b>{resumen.litros_consumidos.toFixed(1)} L</b> en el rango</span>
-              <span><b>{resumen.caudal_promedio.toFixed(2)}</b> L/min promedio</span>
+              <span><b>{formatoVolumen(resumen.litros_consumidos)}</b> en el rango</span>
+              <span><b>{aMlS(resumen.caudal_promedio).toFixed(0)} mL/s</b> promedio</span>
               <span><b>{resumen.cantidad_lecturas}</b> lecturas guardadas</span>
-              {ultima && <span><b>{Number(ultima.volumen_l).toFixed(1)} L</b> desde que se encendió</span>}
+              {ultima && <span><b>{formatoVolumen(Number(ultima.volumen_l))}</b> desde que se encendió</span>}
             </footer>
           )}
         </article>
@@ -566,15 +600,15 @@ export function DispositivoDashboard({ dispositivo, onActualizado, onDesvinculad
         <PanelLimite estado={estado} onGuardarLimite={soloLectura ? undefined : onGuardarLimite} />
 
         {/* Consumo por hora */}
-        <article className="bi-card bi-ancha">
-          <header className="bi-card-header">
-            <div>
-              <h3>Consumo por hora</h3>
-              <p>Litros en cada hora de las últimas 24 h · <span className="texto-destacado">■</span> hora actual</p>
-            </div>
-          </header>
-          <BarrasConsumo datos={porHora} />
-        </article>
+        <TarjetaPlegable
+          id="consumo-hora"
+          className="bi-ancha"
+          titulo="Consumo por hora"
+          subtitulo={<>Litros en cada hora de las últimas 24 h · <span className="texto-destacado">■</span> hora actual</>}
+          resumen={<>Total 24 h: <b>{formatoVolumen(total24h)}</b></>}
+        >
+          <BarrasConsumo datos={porHora} promedio={promedioHora} />
+        </TarjetaPlegable>
 
         <PanelValvula
           abierta={valvulaAbierta} enVivo={enVivo} estado={estado} resumen={resumen} pendiente={pendiente}
@@ -584,15 +618,15 @@ export function DispositivoDashboard({ dispositivo, onActualizado, onDesvinculad
         />
 
         {/* Consumo por día */}
-        <article className="bi-card bi-ancha">
-          <header className="bi-card-header">
-            <div>
-              <h3>Consumo por día</h3>
-              <p>Últimos {DIAS_HISTORIAL} días · litros</p>
-            </div>
-          </header>
-          <BarrasConsumo datos={porDia} alto={200} />
-        </article>
+        <TarjetaPlegable
+          id="consumo-dia"
+          className="bi-ancha"
+          titulo="Consumo por día"
+          subtitulo={`Últimos ${DIAS_HISTORIAL} días · litros`}
+          resumen={<>Total 7 días: <b>{formatoVolumen(totalSemana)}</b></>}
+        >
+          <BarrasConsumo datos={porDia} alto={210} promedio={promedioDiario} />
+        </TarjetaPlegable>
 
         <PanelLed estadoLed={ledEstado} brillo={ledBrillo} enVivo={enVivo} />
 
